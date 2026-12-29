@@ -1,0 +1,2047 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>沧溟寻仙 · 移动端切片</title>
+  <style>* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+:root {
+  --ink: #f6edd9;
+  --ink-soft: rgba(246, 237, 217, 0.76);
+  --ink-dim: rgba(246, 237, 217, 0.34);
+}
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 30%, #141c2b 0%, #070a11 100%);
+  color: var(--ink);
+  font: 13px/1.45 "PingFang SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 桌面端以标准移动端竖屏尺寸居中呈现；真机竖屏自动 100% 满屏 */
+#stage {
+  position: relative;
+  width: min(402px, calc(94dvh * 0.495));
+  height: min(812px, 94dvh);
+  border-radius: 34px;
+  overflow: hidden;
+  background: #080d17;
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 0 0 6px rgba(10, 14, 22, 0.9);
+  touch-action: none;
+}
+
+@media (max-width: 520px), (hover: none) and (pointer: coarse) {
+  #stage {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+#view {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.letterbox {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  background: #05080f;
+  z-index: 5;
+  pointer-events: none;
+  transition: height 1.05s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.letterbox.top { top: 0; }
+.letterbox.bottom { bottom: 0; }
+#stage.cinematic .letterbox { height: 5.5%; }
+
+/* 极简竖屏海报抬头 */
+#masthead {
+  position: absolute;
+  top: max(18px, env(safe-area-inset-top));
+  left: 18px;
+  right: 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  z-index: 8;
+  pointer-events: none;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+}
+#stage.cinematic #masthead { transform: translateY(34px); }
+#seaTitle { font-size: 16px; font-weight: 500; letter-spacing: 0.12em; }
+#weatherLine { margin-top: 2px; font-size: 11.5px; letter-spacing: 0.08em; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+#cameraTag {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 1px 7px;
+  border: 1px solid var(--ink-dim);
+  border-radius: 99px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--ink-soft);
+}
+.mast-right { text-align: right; font-variant-numeric: tabular-nums; }
+#knotReadout { font-size: 22px; font-weight: 300; line-height: 1.1; }
+#distReadout { margin-top: 3px; font-size: 11px; letter-spacing: 0.06em; color: var(--ink-soft); }
+
+/* 奇观题字（居高空纯净留白，清晰如古画题跋） */
+#eventBanner {
+  position: absolute;
+  top: 15.5%;
+  left: 50%;
+  width: 88%;
+  transform: translate(-50%, 6px);
+  text-align: center;
+  z-index: 9;
+  pointer-events: none;
+  opacity: 0;
+  padding: 8px 14px;
+  color: var(--ink);
+  background: radial-gradient(ellipse at center, rgba(6, 10, 18, 0.52) 0%, rgba(6, 10, 18, 0) 76%);
+  transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92), 0 0 20px rgba(0, 0, 0, 0.7);
+}
+#stage.cinematic #eventBanner { opacity: 1; transform: translate(-50%, 0); }
+#eventTitle { font-size: 21px; font-weight: 400; letter-spacing: 0.28em; padding-left: 0.28em; }
+#eventSub { margin-top: 4px; font-size: 11.5px; letter-spacing: 0.12em; color: var(--ink-soft); }
+
+/* 移动端竖屏底部紧凑控制区（双行全宽不溢出，半透明轻盈压在海面底部） */
+#dock {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px;
+  z-index: 10;
+  border-radius: 18px;
+  background: rgba(6, 11, 20, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: bottom 0.8s ease, opacity 0.4s ease;
+}
+#stage.cinematic #dock { bottom: max(10px, env(safe-area-inset-bottom)); background: rgba(5, 8, 15, 0.72); }
+.dock-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 3px;
+}
+button {
+  flex: 1;
+  font: inherit;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+  background: rgba(255, 255, 255, 0.03);
+  border: 0;
+  padding: 5px 2px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+button:hover { color: var(--ink); background: rgba(255, 255, 255, 0.12); }
+button[aria-pressed="true"],
+button.active {
+  color: #0b131f;
+  background: var(--ink);
+  font-weight: 500;
+}
+
+#hint {
+  position: absolute;
+  bottom: max(92px, calc(env(safe-area-inset-bottom) + 84px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: 90%;
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+  z-index: 8;
+  transition: opacity 0.9s ease;
+}
+#hint.fade { opacity: 0; }
+
+#stage.clean #masthead,
+#stage.clean #dock,
+#stage.clean #hint {
+  opacity: 0;
+  pointer-events: none;
+}</style>
+</head>
+<body>
+  <main id="stage">
+    <canvas id="view"></canvas>
+    <div class="letterbox top" aria-hidden="true"></div>
+    <div class="letterbox bottom" aria-hidden="true"></div>
+
+    <!-- 竖屏极简无边框海报抬头 -->
+    <header id="masthead">
+      <div class="mast-left">
+        <div id="seaTitle">东海 · 沧溟浅域</div>
+        <div id="weatherLine">沧海日出 · 05:45</div>
+        <div id="cameraTag">静默近景</div>
+      </div>
+      <div class="mast-right">
+        <div id="knotReadout">3.8 节</div>
+        <div id="distReadout">航程 0.0 里</div>
+      </div>
+    </header>
+
+    <!-- 奇观事件诗意题字 -->
+    <div id="eventBanner" aria-live="polite">
+      <div id="eventTitle"></div>
+      <div id="eventSub"></div>
+    </div>
+
+    <!-- 移动端竖屏紧凑双排控制区 -->
+    <nav id="dock" aria-label="天象与镜头控制">
+      <div class="dock-row" id="weatherBtns">
+        <button type="button" data-weather="sunrise">日出</button>
+        <button type="button" data-weather="sun">烈日</button>
+        <button type="button" data-weather="sunset">日落</button>
+        <button type="button" data-weather="night">星夜</button>
+        <button type="button" data-weather="mist">雨雾</button>
+        <button type="button" data-weather="storm">雷暴</button>
+      </div>
+      <div class="dock-row actions">
+        <button type="button" id="btnAuto" aria-pressed="true">巡航</button>
+        <button type="button" id="btnEvent">触发奇观</button>
+        <button type="button" id="btnCycle" aria-pressed="false">天象流转</button>
+        <button type="button" id="btnHide">净屏</button>
+      </div>
+    </nav>
+
+    <div id="hint">按住屏幕左右驾舟 · 空格抛锚 · 双击净屏</div>
+  </main>
+
+  <script type="x-shader/x-fragment" id="post-frag">#version 300 es
+precision highp float;
+
+uniform sampler2D uScene;     // 384x216 NEAREST 像素世界
+uniform sampler2D uGlow;      // 384x216 LINEAR 自发光源遮罩
+uniform vec2 uRes;            // 画布分辨率
+uniform vec2 uWorldSize;      // 384, 216
+uniform vec3 uCam;            // xy: 视野中心(0..1), z: 缩放 zoom (1.0 全景 ~ 1.48 精致近景)
+uniform vec2 uSunPos;         // 天体在像素画布中的归一化坐标 (0..1)
+uniform vec3 uRayColor;       // 体积光色
+uniform vec3 uWaterTint;      // 水面深色基调
+uniform vec3 uHighlightCol;   // 天象最亮奶油高光色
+uniform float uTime;
+uniform float uWorldX;
+uniform float uHorizon;       // 水线归一化 y (148/216)
+uniform float uWaveAmp;       // 浪高(逻辑像素)
+uniform float uRays;          // 体积光强度
+uniform float uBloom;         // 泛光强度
+uniform float uMist;          // 雨雾弥散度
+uniform float uStorm;         // 雷暴强度
+uniform float uFlash;         // 闪电瞬亮
+uniform float uCinematic;     // 电影宽广留白权重 (0..1)
+
+out vec4 frag;
+
+float sat(float x) { return clamp(x, 0.0, 1.0); }
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+// 与 JS weather.js 严格同源的 2D 横版波浪高度（单位：320x580 逻辑像素）
+float waveHeight(float wx) {
+  float w1 = sin(wx * 0.036 - uTime * 2.1) * 0.54;
+  float w2 = sin(wx * 0.078 - uTime * 3.25 + 1.4) * 0.30;
+  float w3 = sin(wx * 0.155 + uTime * 2.55 + 0.6) * 0.16;
+  return (w1 + w2 + w3) * uWaveAmp;
+}
+
+// 将屏幕 UV 映射到 384x216 像素画布 UV（支持任意屏幕宽高比 cover 裁切 + 双态平滑缩放）
+vec2 screenToWorldUV(vec2 suv) {
+  float canvasAspect = uRes.x / max(1.0, uRes.y);
+  float worldAspect = uWorldSize.x / uWorldSize.y;
+  vec2 d = suv - 0.5;
+  if (canvasAspect > worldAspect) {
+    d.y *= worldAspect / canvasAspect;
+  } else {
+    d.x *= canvasAspect / worldAspect;
+  }
+  return uCam.xy + d / uCam.z;
+}
+
+// 多半径柔滑 HDR Bloom 采样（在粗像素上罩出克制高级的电影级空气光晕）
+vec3 sampleBloom(vec2 uv) {
+  vec2 texel = 1.0 / uWorldSize;
+  vec3 acc = texture(uGlow, uv).rgb * 0.22;
+  const float PI2 = 6.2831853;
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * (PI2 / 8.0);
+    vec2 dir = vec2(cos(a), sin(a));
+    acc += texture(uGlow, uv + dir * texel * 2.8).rgb * 0.048;
+    acc += texture(uGlow, uv + dir * texel * 6.8).rgb * 0.034;
+    acc += texture(uGlow, uv + dir * texel * 13.5).rgb * 0.020;
+  }
+  return acc;
+}
+
+// 视频1标志性：前景空心像素圆环散景水珠/灵气微粒（在粗像素上营造镜头景深）
+float pixelBokeh(vec2 pixPos, float time) {
+  float acc = 0.0;
+  for (int i = 0; i < 16; i++) {
+    float fi = float(i);
+    float seed = hash12(vec2(fi * 13.7, 4.1));
+    float speedX = -(5.5 + seed * 9.0) * (1.0 + uStorm * 1.1);
+    float speedY = 2.8 + hash12(vec2(fi, 9.2)) * 5.2;
+    vec2 pos = vec2(
+      mod(hash12(vec2(fi, 1.3)) * 360.0 + time * speedX - uWorldX * 0.22, 360.0) - 20.0,
+      mod(hash12(vec2(fi, 2.7)) * 590.0 + time * speedY, 590.0) - 10.0
+    );
+    // 像素对齐的圆环（空心像素气泡质感，完全复刻视频1）
+    vec2 pSnap = floor(pixPos);
+    vec2 cSnap = floor(pos);
+    float r = 2.4 + hash12(vec2(fi, 5.5)) * 3.2;
+    float d = length(pSnap - cSnap);
+    float ring = smoothstep(r + 0.9, r + 0.1, d) * smoothstep(r - 1.35, r - 0.55, d);
+    float fill = smoothstep(r, 0.0, d) * 0.18;
+    float twinkle = 0.45 + 0.55 * sin(time * (1.4 + seed * 2.0) + fi * 3.1);
+    acc += (ring * 0.65 + fill) * twinkle;
+  }
+  return acc * (0.14 + uStorm * 0.28 + uMist * 0.22 + uCinematic * 0.12);
+}
+
+void main() {
+  vec2 suv = gl_FragCoord.xy / uRes;
+  suv.y = 1.0 - suv.y; // y=0 在屏幕顶部，与 2D Canvas 坐标系一致
+  vec2 uv = screenToWorldUV(suv);
+
+  // 像素坐标对齐（保证底图像素绝对锐利不模糊）
+  vec2 pix = uv * uWorldSize;
+  vec2 snapUV = (floor(pix) + 0.5) / uWorldSize;
+  float wx = uWorldX + (pix.x - uWorldSize.x * 0.5);
+  float horizonPx = uHorizon * uWorldSize.y + waveHeight(wx);
+
+  vec3 col;
+  vec3 bloom = vec3(0.0);
+
+  if (pix.y < horizonPx) {
+    // === 天空、仙山、单桅小渔舟与奇观主体 ===
+    col = texture(uScene, clamp(snapUV, 0.001, 0.999)).rgb;
+    bloom = sampleBloom(clamp(uv, 0.001, 0.999));
+  } else {
+    // === 实时像素级海面碎裂倒影 + 日月锯齿波光柱 ===
+    float row = floor(pix.y);
+    float wd = max(0.0, row - horizonPx);
+    float depthNorm = sat(wd / (uWorldSize.y - horizonPx));
+
+    // 多频横向像素行错位（暴风雨时错位更剧烈）
+    float wAmp = (1.6 + depthNorm * 6.5) * (0.7 + uWaveAmp * 0.28);
+    float shift = sin(row * 0.62 - uTime * 3.4 + wx * 0.025) * wAmp
+                + sin(row * 1.45 + uTime * 4.8) * (wAmp * 0.42);
+    // 垂直轻微波浪压缩拉伸
+    float reflY = horizonPx - wd * (0.94 + 0.14 * sin(row * 0.35 - uTime * 2.6));
+    vec2 reflPix = vec2(pix.x + shift, clamp(reflY, 1.0, horizonPx - 1.0));
+    vec2 reflSnapUV = (floor(reflPix) + 0.5) / uWorldSize;
+
+    vec3 reflScene = texture(uScene, clamp(reflSnapUV, 0.001, 0.999)).rgb;
+    vec3 reflGlow = sampleBloom(clamp(reflPix / uWorldSize, 0.001, 0.999));
+
+    // 深海吸光衰减：近水线倒影清晰，下方自然沉入墨海承托底部 UI
+    float fade = exp(-depthNorm * 1.95) * 0.76;
+    vec3 seaBase = mix(uWaterTint * 0.80, uWaterTint * 0.18, depthNorm);
+    // 逐行暗色水波切缝（复刻视频1漆黑海面被横波切开的质感）
+    float chopBand = sin(row * 0.85 - uTime * 3.8 + sin(pix.x * 0.045 + uTime) * 2.2);
+    float rippleMask = smoothstep(-0.25, 0.55, chopBand);
+    col = mix(seaBase, reflScene * (0.72 + 0.28 * rippleMask), fade);
+
+    // 船灯/仙亭火光在漆黑海面的碎裂跳动倒影（视频1灵魂！）
+    float sparkRow = smoothstep(0.05, 0.75, sin(row * 1.3 - uTime * 5.2 + pix.x * 0.08));
+    col += reflGlow * (0.55 + 0.85 * sparkRow) * exp(-depthNorm * 1.1) * uBloom;
+
+    // 日月波光柱（视频2灵魂：顶部窄、底部宽、逐行锯齿跳动的像素光条！）
+    float sunPxX = uSunPos.x * uWorldSize.x;
+    float colWidth = 4.5 + depthNorm * 22.0;
+    float jitter = sin(row * 1.15 - uTime * 2.9) * (3.0 + depthNorm * 9.0)
+                 + cos(row * 2.4 + uTime * 4.1) * (1.8 + depthNorm * 4.5);
+    float distCol = abs((floor(pix.x) - sunPxX) + jitter * 0.45);
+    float barNoise = hash12(vec2(row, floor(uTime * 5.5)));
+    float barEdge = colWidth * (0.45 + 0.55 * sin(row * 0.92 + uTime * 3.2) * 0.5 + 0.35 * barNoise);
+    float glitter = step(distCol, barEdge) * step(0.28, sin(row * 1.65 - uTime * 4.2 + barNoise * 4.0) * 0.5 + 0.5);
+    float sunVis = (1.0 - uStorm * 0.78) * (1.0 - uMist * 0.48);
+    col = mix(col, uHighlightCol, glitter * 0.88 * sunVis * (1.0 - depthNorm * 0.25));
+
+    // 水面局部非周期细碎浪脊高光（告别整齐贴片横条，复刻视频1暗海细碎银丝）
+    float rowSeed = hash12(vec2(row, floor(pix.x / 18.0)));
+    float n1 = sin(pix.x * 0.055 - uTime * 2.2 + row * 0.43 + rowSeed * 6.28);
+    float n2 = sin(pix.x * 0.13 + uTime * 3.1 - row * 0.87);
+    float crestLine = step(0.88 - uStorm * 0.11, n1 * 0.62 + n2 * 0.38) * step(0.42, rowSeed);
+    col = mix(col, uHighlightCol, crestLine * (0.28 + uStorm * 0.36) * (0.35 + 0.65 * (1.0 - depthNorm)));
+
+    // 紧贴动态水线边缘的细微高光过渡
+    float seam = exp(-wd * 0.85);
+    col += uHighlightCol * seam * (0.08 + uStorm * 0.12);
+
+    // 水面也透出一丝柔和漫反射泛光
+    bloom = reflGlow * 0.32 * exp(-depthNorm * 1.6);
+  }
+
+  // === 1. 现代柔滑 HDR Bloom 叠加 ===
+  col += bloom * uBloom * 0.78;
+
+  // === 2. 斜向电影级动态体积光柱（复刻视频1右上方 34° 斜切光束，带云隙细暗纹）===
+  if (uRays > 0.02) {
+    // 沿 34° 斜向投影坐标
+    float beamCoord = suv.x * 0.82 + suv.y * 0.56;
+    float drift = uTime * 0.018 + uWorldX * 0.00018;
+    float shaft1 = pow(sat(sin((beamCoord - drift) * 21.0) * 0.5 + 0.5), 3.2);
+    float shaft2 = pow(sat(sin((beamCoord + drift * 0.6) * 37.0 + 1.9) * 0.5 + 0.5), 4.5);
+    float shaft3 = pow(sat(sin((beamCoord - drift * 1.4) * 11.5 - 0.8) * 0.5 + 0.5), 2.0);
+    // 强光集中在右上方并斜贯至中景渔舟与海面
+    float envelope = smoothstep(0.02, 0.62, suv.x) * smoothstep(0.96, 0.08, suv.y);
+    float shafts = (shaft1 * 0.52 + shaft2 * 0.28 + shaft3 * 0.36) * envelope;
+    // 底部水线以下体积光渐隐
+    float aboveWater = smoothstep(horizonPx + 24.0, horizonPx - 12.0, pix.y);
+    col += uRayColor * shafts * uRays * (0.16 + 0.18 * aboveWater + uFlash * 0.22);
+  }
+
+  // === 3. 烟波雨雾与海面低垂薄霭 ===
+  if (uMist > 0.02) {
+    float mistH = exp(-abs(pix.y - horizonPx) / (26.0 + uMist * 24.0));
+    float mistDrift = 0.75 + 0.25 * sin(suv.x * 7.0 - uTime * 0.35);
+    col = mix(col, uRayColor * 0.72, mistH * mistDrift * uMist * 0.32);
+  }
+
+  // === 4. 前景像素化镜头散景圆环（复刻视频1风雪水汽气泡光斑）===
+  float bokeh = pixelBokeh(pix, uTime);
+  col += mix(uHighlightCol, uRayColor, 0.5) * bokeh * 0.45;
+
+  // === 5. 雷霆闪电瞬时照亮全屏 + 电影胶片柔和暗角 ===
+  col += vec3(0.75, 0.88, 1.0) * uFlash * 0.22;
+  vec2 vpos = suv - 0.5;
+  float vig = 1.0 - dot(vpos, vpos) * (0.52 + uCinematic * 0.28 + uStorm * 0.22);
+  col *= sat(vig);
+
+  // 轻微暖色电影色调映射，防止高亮过曝发白死板
+  col = col / (1.0 + col * 0.18);
+  frag = vec4(sat(col.r), sat(col.g), sat(col.b), 1.0);
+}</script>
+  <script>(function(){
+'use strict';
+
+// === palette.js ===
+// 6 套东方海外寻仙限色盘（融合视频2的 5~6 阶克制版画色带 + 视频1的电影级局部发光色）
+// 每个天象定义：6 级从暗到亮的主色阶 c[0..5]、天体位置、体积光色/强度、雨雾雷暴强度与浪高
+const Palettes = (() => {
+  const PRESETS = {
+    sunrise: {
+      name: '沧海日出',
+      clock: '05:45',
+      // 墨青 → 黛蓝 → 青碧 → 霞杏 → 晨金 → 奶白
+      c: [
+        [15, 23, 38],
+        [34, 54, 74],
+        [72, 114, 122],
+        [182, 140, 118],
+        [240, 193, 134],
+        [254, 243, 214],
+      ],
+      sunPos: [0.68, 0.42],
+      sunSize: 13,
+      isMoon: false,
+      stars: 0.18,
+      rays: 0.85,
+      rayColor: [1.0, 0.82, 0.56],
+      bloom: 0.9,
+      lantern: 0.88,
+      rain: 0.0,
+      mist: 0.34,
+      storm: 0.0,
+      waveAmp: 2.0,
+      waterTint: [0.16, 0.30, 0.38],
+    },
+    sun: {
+      name: '碧海烈日',
+      clock: '11:20',
+      // 致敬视频2晴午青绿版画色盘：深松青 → 孔雀青 → 湖青 → 浅薄荷 → 晴白 → 耀日奶白
+      c: [
+        [13, 44, 52],
+        [24, 92, 102],
+        [48, 138, 146],
+        [114, 188, 184],
+        [200, 234, 218],
+        [252, 249, 230],
+      ],
+      sunPos: [0.36, 0.27],
+      sunSize: 15,
+      isMoon: false,
+      stars: 0.0,
+      rays: 0.72,
+      rayColor: [0.95, 1.0, 0.88],
+      bloom: 0.72,
+      lantern: 0.25,
+      rain: 0.0,
+      mist: 0.12,
+      storm: 0.0,
+      waveAmp: 1.7,
+      waterTint: [0.12, 0.42, 0.46],
+    },
+    sunset: {
+      name: '鎏金日落',
+      clock: '17:50',
+      // 致敬视频2日落赤金版画色盘：深紫褐 → 砖红陶土 → 焦糖橘 → 杏桃金 → 暖黄 → 奶油白
+      c: [
+        [34, 18, 28],
+        [102, 38, 34],
+        [164, 62, 42],
+        [222, 114, 58],
+        [246, 178, 92],
+        [255, 238, 184],
+      ],
+      sunPos: [0.62, 0.48],
+      sunSize: 17,
+      isMoon: false,
+      stars: 0.1,
+      rays: 0.92,
+      rayColor: [1.0, 0.68, 0.38],
+      bloom: 1.05,
+      lantern: 0.95,
+      rain: 0.0,
+      mist: 0.22,
+      storm: 0.0,
+      waveAmp: 2.2,
+      waterTint: [0.38, 0.16, 0.16],
+    },
+    night: {
+      name: '玄夜星溟',
+      clock: '23:15',
+      // 致敬视频2晴夜 + 视频1暗夜电影氛围：墨黑蓝 → 午夜藏青 → 沉海蓝 → 雾月蓝 → 浅星蓝 → 奶油月白
+      c: [
+        [9, 15, 28],
+        [18, 31, 56],
+        [32, 54, 88],
+        [62, 94, 134],
+        [136, 170, 198],
+        [248, 240, 206],
+      ],
+      sunPos: [0.56, 0.26],
+      sunSize: 14,
+      isMoon: true,
+      stars: 1.0,
+      rays: 0.48,
+      rayColor: [0.64, 0.80, 1.0],
+      bloom: 1.15,
+      lantern: 1.25,
+      rain: 0.0,
+      mist: 0.24,
+      storm: 0.0,
+      waveAmp: 1.9,
+      waterTint: [0.07, 0.13, 0.24],
+    },
+    mist: {
+      name: '烟波雨雾',
+      clock: '08:30',
+      // 东方水墨青灰烟雨：墨青灰 → 烟岚青 → 雾青 → 浅银青 → 苍白雾 → 柔白
+      c: [
+        [22, 31, 38],
+        [44, 62, 70],
+        [78, 102, 110],
+        [124, 148, 152],
+        [176, 194, 192],
+        [226, 234, 228],
+      ],
+      sunPos: [0.48, 0.33],
+      sunSize: 12,
+      isMoon: false,
+      stars: 0.0,
+      rays: 0.62,
+      rayColor: [0.80, 0.90, 0.92],
+      bloom: 0.95,
+      lantern: 1.15,
+      rain: 0.48,
+      mist: 0.82,
+      storm: 0.0,
+      waveAmp: 2.5,
+      waterTint: [0.18, 0.26, 0.30],
+    },
+    storm: {
+      name: '暴雨雷霆',
+      clock: '01:40',
+      // 致敬视频1极地暗夜风暴：漆黑渊蓝 → 铅灰风暴 → 铁青云底 → 冷灰蓝 → 雷隙苍青 → 闪电耀白
+      c: [
+        [7, 10, 18],
+        [17, 23, 36],
+        [34, 44, 62],
+        [62, 76, 98],
+        [118, 138, 162],
+        [224, 238, 250],
+      ],
+      sunPos: [0.72, 0.22],
+      sunSize: 10,
+      isMoon: true,
+      stars: 0.06,
+      rays: 1.05,
+      rayColor: [0.72, 0.84, 0.98],
+      bloom: 1.35,
+      lantern: 1.45,
+      rain: 1.0,
+      mist: 0.56,
+      storm: 1.0,
+      waveAmp: 5.2,
+      waterTint: [0.05, 0.09, 0.16],
+    },
+  }
+
+  const ORDER = ['sunrise', 'sun', 'sunset', 'night', 'mist', 'storm']
+
+  function cloneState(key) {
+    const p = PRESETS[key]
+    return {
+      key,
+      name: p.name,
+      clock: p.clock,
+      c: p.c.map((rgb) => rgb.slice()),
+      sunPos: p.sunPos.slice(),
+      sunSize: p.sunSize,
+      isMoon: p.isMoon ? 1 : 0,
+      stars: p.stars,
+      rays: p.rays,
+      rayColor: p.rayColor.slice(),
+      bloom: p.bloom,
+      lantern: p.lantern,
+      rain: p.rain,
+      mist: p.mist,
+      storm: p.storm,
+      waveAmp: p.waveAmp,
+      waterTint: p.waterTint.slice(),
+    }
+  }
+
+  function lerp(a, b, k) {
+    return a + (b - a) * k
+  }
+
+  function blendTowards(cur, targetKey, rate) {
+    const p = PRESETS[targetKey]
+    cur.key = targetKey
+    cur.name = p.name
+    cur.clock = p.clock
+    for (let i = 0; i < 6; i++) {
+      for (let j = 0; j < 3; j++) {
+        cur.c[i][j] = lerp(cur.c[i][j], p.c[i][j], rate)
+      }
+    }
+    cur.sunPos[0] = lerp(cur.sunPos[0], p.sunPos[0], rate)
+    cur.sunPos[1] = lerp(cur.sunPos[1], p.sunPos[1], rate)
+    cur.sunSize = lerp(cur.sunSize, p.sunSize, rate)
+    cur.isMoon = lerp(cur.isMoon, p.isMoon ? 1 : 0, rate)
+    cur.stars = lerp(cur.stars, p.stars, rate)
+    cur.rays = lerp(cur.rays, p.rays, rate)
+    for (let j = 0; j < 3; j++) {
+      cur.rayColor[j] = lerp(cur.rayColor[j], p.rayColor[j], rate)
+      cur.waterTint[j] = lerp(cur.waterTint[j], p.waterTint[j], rate)
+    }
+    cur.bloom = lerp(cur.bloom, p.bloom, rate)
+    cur.lantern = lerp(cur.lantern, p.lantern, rate)
+    cur.rain = lerp(cur.rain, p.rain, rate)
+    cur.mist = lerp(cur.mist, p.mist, rate)
+    cur.storm = lerp(cur.storm, p.storm, rate)
+    cur.waveAmp = lerp(cur.waveAmp, p.waveAmp, rate)
+  }
+
+  return { PRESETS, ORDER, cloneState, blendTowards }
+})()
+
+// === weather.js ===
+// 适配 320x580 移动端高细腻度竖屏画布：波浪高度、高空分叉闪电、斜向雨丝与雨滴水面涟漪
+const Weather = (() => {
+  const RAIN_COUNT = 175
+  const RIPPLE_COUNT = 22
+
+  const drops = Array.from({ length: RAIN_COUNT }, () => ({
+    x: Math.random() * 380 - 30,
+    y: Math.random() * 410,
+    speed: 210 + Math.random() * 130,
+    len: 6 + Math.random() * 7,
+  }))
+
+  const ripples = Array.from({ length: RIPPLE_COUNT }, () => ({
+    x: Math.random() * 320,
+    y: 374 + Math.random() * 170,
+    age: Math.random() * 2,
+    maxAge: 0.72 + Math.random() * 0.65,
+  }))
+
+  const bolts = []
+  const state = { flash: 0, thunderCooldown: 2.0, gust: 0 }
+
+  function waveHeight(worldX, t, amp) {
+    const w1 = Math.sin(worldX * 0.036 - t * 2.1) * 0.54
+    const w2 = Math.sin(worldX * 0.078 - t * 3.25 + 1.4) * 0.30
+    const w3 = Math.sin(worldX * 0.155 + t * 2.55 + 0.6) * 0.16
+    return (w1 + w2 + w3) * amp
+  }
+
+  function spawnBolt() {
+    const startX = 65 + Math.random() * 200
+    const segs = []
+    let x = startX
+    let y = 0
+    while (y < 366) {
+      const nx = x + (Math.random() - 0.52) * 18
+      const ny = Math.min(368, y + 14 + Math.random() * 16)
+      segs.push([x, y, nx, ny, 1])
+      if (Math.random() < 0.38 && y > 40 && y < 300) {
+        let bx = nx
+        let by = ny
+        const dir = Math.random() < 0.5 ? -1 : 1
+        for (let k = 0; k < 3; k++) {
+          const nbx = bx + dir * (6 + Math.random() * 10)
+          const nby = by + 10 + Math.random() * 12
+          segs.push([bx, by, nbx, nby, 0.5])
+          bx = nbx
+          by = nby
+        }
+      }
+      x = nx
+      y = ny
+    }
+    bolts.push({ segs, life: 0.28, maxLife: 0.28 })
+    state.flash = 1.0
+  }
+
+  function update(dt, t, pal, shipVel) {
+    state.gust = 0.5 + 0.5 * Math.sin(t * 0.65) + 0.25 * Math.sin(t * 1.9)
+    state.flash = Math.max(0, state.flash - dt * 4.0)
+
+    if (pal.storm > 0.45) {
+      state.thunderCooldown -= dt
+      if (state.thunderCooldown <= 0) {
+        spawnBolt()
+        state.thunderCooldown = 2.4 + Math.random() * 3.4
+      }
+    }
+    for (let i = bolts.length - 1; i >= 0; i--) {
+      bolts[i].life -= dt
+      if (bolts[i].life <= 0) bolts.splice(i, 1)
+    }
+
+    if (pal.rain > 0.04) {
+      const windX = -(42 + pal.storm * 65 + shipVel * 0.55)
+      for (const d of drops) {
+        d.x += windX * dt
+        d.y += d.speed * (0.75 + pal.storm * 0.5) * dt
+        if (d.y > 410 || d.x < -36) {
+          d.x = Math.random() * 390 - 15
+          d.y = -Math.random() * 44
+        }
+      }
+      for (const r of ripples) {
+        r.age += dt
+        r.x -= shipVel * 0.35 * dt
+        if (r.age >= r.maxAge) {
+          r.x = Math.random() * 320
+          r.y = 374 + Math.random() * 160
+          r.age = 0
+          r.maxAge = 0.65 + Math.random() * 0.55
+        }
+      }
+    }
+  }
+
+  function drawSkyEffects(ctx, glowCtx, pal, horizonY) {
+    for (const b of bolts) {
+      const alpha = Math.min(1, (b.life / b.maxLife) * 1.45)
+      for (const [x1, y1, x2, y2, w] of b.segs) {
+        ctx.strokeStyle = `rgba(242, 250, 255, ${(alpha * w).toFixed(2)})`
+        ctx.lineWidth = w > 0.8 ? 1.5 : 1
+        ctx.beginPath()
+        ctx.moveTo(Math.round(x1), Math.round(y1))
+        ctx.lineTo(Math.round(x2), Math.round(y2))
+        ctx.stroke()
+
+        glowCtx.strokeStyle = `rgba(170, 215, 255, ${(alpha * w * 0.78).toFixed(2)})`
+        glowCtx.lineWidth = w > 0.8 ? 3.2 : 1.4
+        glowCtx.beginPath()
+        glowCtx.moveTo(x1, y1)
+        glowCtx.lineTo(x2, y2)
+        glowCtx.stroke()
+      }
+    }
+
+    if (pal.rain > 0.06) {
+      const cHi = pal.c[5]
+      const count = Math.floor(RAIN_COUNT * pal.rain)
+      ctx.strokeStyle = `rgba(${cHi[0] | 0},${cHi[1] | 0},${cHi[2] | 0},${(0.24 + pal.storm * 0.28).toFixed(2)})`
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      const tilt = 0.26 + pal.storm * 0.28
+      for (let i = 0; i < count; i++) {
+        const d = drops[i]
+        const x0 = d.x | 0
+        const y0 = d.y | 0
+        ctx.moveTo(x0, y0)
+        ctx.lineTo((x0 - d.len * tilt) | 0, (y0 + d.len) | 0)
+      }
+      ctx.stroke()
+
+      const rCount = Math.floor(RIPPLE_COUNT * pal.rain)
+      for (let i = 0; i < rCount; i++) {
+        const r = ripples[i]
+        const k = r.age / r.maxAge
+        const rx = Math.round(2 + k * 8)
+        const ry = Math.max(1, Math.round(rx * 0.28))
+        ctx.strokeStyle = `rgba(${cHi[0] | 0},${cHi[1] | 0},${cHi[2] | 0},${((1 - k) * 0.45).toFixed(2)})`
+        ctx.beginPath()
+        ctx.ellipse(r.x | 0, Math.max(horizonY + 5, r.y | 0), rx, ry, 0, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+    }
+  }
+
+  return { state, waveHeight, update, drawSkyEffects, spawnBolt }
+})()
+
+// === boat.js ===
+// 480x270 精细像素级单桅古风小渔舟：
+// 修长优雅的翘首木舟、清晰的船首负剑斗笠寻仙人（独立剪影留白呼吸感）、
+// 竹编雕窗乌篷、竹肋补丁软帆与悬链索具、船首暖橙长明提灯、船尾朱红灯笼
+const Boat = (() => {
+  const keys = Object.create(null)
+  const splashes = Array.from({ length: 28 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0 }))
+
+  const state = {
+    worldX: 0,
+    vx: 19,
+    facing: 1,
+    sailOpen: 0.84,
+    anchored: false,
+    autoCruise: true,
+    screenX: 158,
+    waveOffsetY: 0,
+    pitch: 0,
+    lanternSwing: 0,
+    touchSteer: 0, // 移动端按住屏幕左侧(-1)或右侧(+1)驾舟
+  }
+
+  function setTouchSteer(dir) {
+    state.touchSteer = dir
+    if (dir !== 0) {
+      state.anchored = false
+      state.autoCruise = false
+    }
+  }
+
+  function setKey(code, down) {
+    keys[code] = down
+    if (down && (code === 'KeyA' || code === 'KeyD' || code === 'ArrowLeft' || code === 'ArrowRight')) {
+      state.anchored = false
+      state.autoCruise = false
+    }
+  }
+
+  function update(dt, t, pal, horizonY, cinematicBlend) {
+    let thrust = state.touchSteer
+    if (keys.KeyD || keys.ArrowRight) thrust += 1
+    if (keys.KeyA || keys.ArrowLeft) thrust -= 1
+    thrust = Math.max(-1, Math.min(1, thrust))
+
+    if (state.anchored) thrust = 0
+    else if (thrust === 0 && state.autoCruise) thrust = 0.52 * state.facing
+
+    const maxSpd = 38 + pal.storm * 10
+    const targetVx = state.anchored ? 0 : thrust * maxSpd
+    state.vx += (targetVx - state.vx) * (1 - Math.exp(-dt * 2.3))
+    if (Math.abs(state.vx) > 2.0) state.facing = state.vx >= 0 ? 1 : -1
+    state.worldX += state.vx * dt
+
+    const targetSail = state.anchored ? 0.16 : Math.min(1, 0.44 + Math.abs(state.vx) / 40)
+    state.sailOpen += (targetSail - state.sailOpen) * (1 - Math.exp(-dt * 3.0))
+
+    // 移动端竖屏(320宽)：静默近景船居画面黄金中心(158)，事件宽广留白退至左下三分位(92)为右侧与上方奇观留白
+    const targetX = 158 * (1 - cinematicBlend) + 92 * cinematicBlend
+    state.screenX += (targetX - state.screenX) * (1 - Math.exp(-dt * 2.0))
+
+    const bowY = Weather.waveHeight(state.worldX + 30 * state.facing, t, pal.waveAmp)
+    const sternY = Weather.waveHeight(state.worldX - 30 * state.facing, t, pal.waveAmp)
+    state.waveOffsetY = (bowY + sternY) * 0.5
+    const targetPitch = Math.atan2(bowY - sternY, 60) * state.facing
+    state.pitch += (targetPitch - state.pitch) * (1 - Math.exp(-dt * 6.0))
+    state.lanternSwing = Math.sin(t * 2.7 + state.pitch * 4.5) * (0.16 + pal.storm * 0.22)
+
+    const spd = Math.abs(state.vx)
+    if (spd > 4 || pal.storm > 0.25) {
+      for (const s of splashes) {
+        if (s.life <= 0 && Math.random() < 0.24 + spd * 0.01 + pal.storm * 0.18) {
+          s.x = state.screenX + state.facing * 40 + (Math.random() - 0.5) * 5
+          s.y = horizonY + state.waveOffsetY + 2
+          s.vx = -state.facing * (12 + Math.random() * 20)
+          s.vy = -(9 + Math.random() * 15 + pal.storm * 8)
+          s.life = 0.45 + Math.random() * 0.35
+          break
+        }
+      }
+    }
+    for (const s of splashes) {
+      if (s.life > 0) {
+        s.x += s.vx * dt
+        s.y += s.vy * dt
+        s.vy += 40 * dt
+        s.life -= dt
+      }
+    }
+  }
+
+  function px(ctx, x, y, w, h, col) {
+    ctx.fillStyle = col
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h))
+  }
+
+  function rope(ctx, x0, y0, x1, y1, sag, col) {
+    ctx.fillStyle = col
+    const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1) | 0
+    for (let i = 0; i <= steps; i++) {
+      const k = i / steps
+      const x = x0 + (x1 - x0) * k
+      const y = y0 + (y1 - y0) * k + Math.sin(k * Math.PI) * sag
+      ctx.fillRect(Math.round(x), Math.round(y), 1, 1)
+    }
+  }
+
+  function mixCol(base, tint, amt) {
+    const r = Math.min(255, Math.max(0, (base[0] * (1 - amt) + tint[0] * amt) | 0))
+    const g = Math.min(255, Math.max(0, (base[1] * (1 - amt) + tint[1] * amt) | 0))
+    const b = Math.min(255, Math.max(0, (base[2] * (1 - amt) + tint[2] * amt) | 0))
+    return `rgb(${r},${g},${b})`
+  }
+
+  function draw(ctx, glowCtx, t, pal, horizonY) {
+    const bx = Math.round(state.screenX)
+    const by = Math.round(horizonY + state.waveOffsetY)
+
+    const ink = mixCol(pal.c[0], [7, 9, 13], 0.6)
+    const woodDark = mixCol(pal.c[1], [44, 28, 20], 0.62)
+    const woodMid = mixCol(pal.c[2], [94, 60, 38], 0.56)
+    const woodHi = mixCol(pal.c[4], [168, 122, 78], 0.46)
+    const hullRed = mixCol(pal.c[2], [118, 44, 36], 0.58)
+    const sailDark = mixCol(pal.c[2], [114, 106, 94], 0.50)
+    const sailMid = mixCol(pal.c[4], [202, 190, 166], 0.54)
+    const sailHi = mixCol(pal.c[5], [246, 238, 212], 0.56)
+    const patchCol = mixCol(pal.c[3], [158, 132, 98], 0.52)
+    const robeDark = mixCol(pal.c[0], [26, 38, 48], 0.62)
+    const robeMid = mixCol(pal.c[1], [54, 80, 96], 0.55)
+    const lit = pal.lantern > 0.35
+
+    ctx.save()
+    ctx.translate(bx, by)
+    ctx.scale(state.facing, 1)
+    ctx.rotate(state.pitch)
+
+    // 1. 单竹桅杆与精细悬链缆绳（移至船身略偏后 -4，为船首留出宽敞的负剑修士展示甲板！）
+    const mastX = -4
+    const mastTopY = -66
+    rope(ctx, mastX + 1, mastTopY + 3, 38, -11, 2.0, ink)
+    rope(ctx, mastX, mastTopY + 5, -36, -10, 3.0, ink)
+    rope(ctx, -35, -24, mastX - 1, -18, 3.6, ink) // 船尾挂灯细索
+    px(ctx, mastX - 1, mastTopY, 3, 64, ink)
+    px(ctx, mastX, mastTopY + 1, 1, 60, woodMid)
+    for (let y = mastTopY + 8; y < -12; y += 10) px(ctx, mastX, y, 2, 1, woodHi)
+
+    // 桅顶招风朱红长飘带
+    const w1 = Math.round(Math.sin(t * 5.6) * 1.8)
+    const w2 = Math.round(Math.sin(t * 5.6 - 1.3) * 2.5)
+    px(ctx, mastX - 1, mastTopY - 2, 2, 3, ink)
+    px(ctx, mastX - 6, mastTopY - 1, 5, 1, '#c84238')
+    px(ctx, mastX - 11, mastTopY - 1 + w1, 5, 1, '#a9342c')
+    px(ctx, mastX - 15, mastTopY - 1 + w2, 4, 1, '#842622')
+
+    // 2. 古风单面竹肋补丁软帆（优美微弧收口，绝不压住船首人物剪影！）
+    const billow = Math.round(state.sailOpen * 16 + Math.sin(t * 2.8) * 1.4)
+    const sailH = Math.round(18 + state.sailOpen * 29)
+    const sailTop = mastTopY + 4
+    px(ctx, mastX - 10, sailTop - 1, 20 + Math.round(billow * 0.5), 2, ink)
+    px(ctx, mastX - 9, sailTop - 1, 18 + Math.round(billow * 0.5), 1, woodHi)
+
+    for (let row = 0; row < sailH; row++) {
+      const f = row / Math.max(1, sailH - 1)
+      const belly = Math.sin(f * Math.PI) * billow * 0.58
+      const lx = mastX - Math.round(7 + f * 10 - belly * 0.12)
+      const rx = mastX + Math.round(7 + billow * 0.42 + belly + f * 2.5)
+      const w = Math.max(5, rx - lx)
+      const y = sailTop + 1 + row
+      px(ctx, lx - 1, y, 1, 1, ink)
+      px(ctx, rx, y, 1, 1, ink)
+      const isBatten = row > 3 && row % 8 === 0
+      px(ctx, lx, y, w, 1, isBatten ? woodDark : sailMid)
+      px(ctx, lx, y, Math.max(2, (w * 0.25) | 0), 1, isBatten ? ink : sailDark)
+      if (!isBatten) {
+        const hiW = Math.max(2, (w * 0.22) | 0)
+        px(ctx, rx - hiW, y, hiW, 1, sailHi)
+      }
+      // 补丁细节与缝线
+      if (!isBatten && row >= 10 && row <= 16 && w > 14) px(ctx, lx + 6, y, 6, 1, patchCol)
+      if (!isBatten && row >= 25 && row <= 30 && w > 18) px(ctx, rx - 11, y, 5, 1, patchCol)
+    }
+    const sailBot = sailTop + 1 + sailH
+    px(ctx, mastX - 17, sailBot, 27 + Math.round(billow * 0.58), 2, ink)
+    rope(ctx, mastX - 16, sailBot + 1, -26, -7, 2.0, ink)
+    rope(ctx, mastX + 9 + Math.round(billow * 0.55), sailBot + 1, 16, -7, 1.8, ink)
+
+    // 3. 船尾竹编雕花乌篷船舱（带精致格栅暖窗与屋脊翘角）
+    px(ctx, -29, -18, 22, 12, ink)
+    px(ctx, -28, -17, 20, 10, woodDark)
+    px(ctx, -28, -19, 20, 2, ink)
+    px(ctx, -26, -18, 16, 1, woodHi)
+    for (let x = -26; x <= -10; x += 4) px(ctx, x, -17, 1, 9, ink)
+    // 双格暖窗
+    px(ctx, -24, -14, 10, 5, ink)
+    px(ctx, -23, -13, 3, 3, lit ? '#ffbe6b' : mixCol(pal.c[3], [140, 162, 168], 0.4))
+    px(ctx, -18, -13, 3, 3, lit ? '#ffbe6b' : mixCol(pal.c[3], [140, 162, 168], 0.4))
+
+    // 4. 船首负剑斗笠寻仙修士（立于开阔前甲板 x=+18，轮廓锐利分明，绝不和船帆黏连！）
+    const sx = 18
+    const fl = Math.round(Math.sin(t * 4.5) * 1.5)
+    // 斜背青锋长剑（剑穗微飘）
+    px(ctx, sx - 6, -24, 2, 1, '#dffbf0')
+    px(ctx, sx - 4, -23, 2, 2, woodHi)
+    px(ctx, sx + 4, -13, 3, 4, ink)
+    px(ctx, sx - 8 - Math.max(0, fl), -23, 2, 1, '#c8483c') // 剑穗
+    // 人物头颈、宽肩与修长道袍（带衣摆向后飘扬）
+    px(ctx, sx - 1, -21, 4, 4, ink) // 斗笠下侧脸剪影
+    px(ctx, sx + 1, -20, 1, 2, lit ? '#f2ba7a' : woodHi) // 提灯照亮的脸颊微光
+    px(ctx, sx - 3, -18, 7, 12, ink)
+    px(ctx, sx - 2, -17, 5, 10, robeMid)
+    px(ctx, sx + 1, -17, 2, 9, lit ? '#eab068' : robeMid) // 前襟受暖橙提灯照亮！
+    px(ctx, sx - 5 - Math.max(0, fl), -13, 3, 5, robeDark) // 迎风翻飞的宽袖与下摆
+    px(ctx, sx - 7 - Math.max(0, fl), -10, 3, 3, ink)
+    // 宽檐尖顶竹斗笠（一眼认出东方剑修/寻仙人！）
+    px(ctx, sx - 6, -22, 14, 2, ink)
+    px(ctx, sx - 5, -22, 12, 1, woodHi)
+    px(ctx, sx - 3, -24, 8, 2, woodMid)
+    px(ctx, sx - 1, -25, 4, 1, woodHi)
+
+    // 5. 修长优雅的古风翘首渔舟船体（82px 长，弧形龙骨、木板铆缝、朱红漆带、船舷护栏、防撞黑胎）
+    px(ctx, 11, -11, 20, 1, ink)
+    for (let x = 13; x <= 29; x += 5) px(ctx, x, -10, 1, 4, ink)
+    for (let row = 0; row < 12; row++) {
+      const y = -6 + row
+      const insetL = row < 3 ? (2 - row) * 2 : Math.max(0, (row - 5) * 2.5)
+      const insetR = row < 3 ? (2 - row) * 2 : Math.max(0, (row - 4) * 3.2)
+      const lx = Math.round(-38 + insetL)
+      const rx = Math.round(42 - insetR)
+      const w = Math.max(8, rx - lx)
+      px(ctx, lx - 1, y, w + 2, 1, ink)
+      let col = woodMid
+      if (row === 0) col = woodHi
+      else if (row === 3 || row === 4) col = hullRed
+      else if (row >= 8) col = woodDark
+      px(ctx, lx, y, w, 1, col)
+    }
+    for (let x = -30; x <= 30; x += 9) px(ctx, x, -5, 1, 9, ink)
+    // 船舷防撞黑橡胶/草绳圈（致敬视频1精致海事质感）
+    for (let i = 0; i < 3; i++) {
+      px(ctx, 20 + i * 5, -1, 4, 3, ink)
+      px(ctx, 21 + i * 5, 0, 2, 1, woodDark)
+    }
+    // 翘起船首木柱与船尾长舵桨
+    px(ctx, 39, -13, 4, 8, ink)
+    px(ctx, 40, -12, 2, 6, woodHi)
+    px(ctx, -41, -11, 4, 6, ink)
+    px(ctx, -40, -10, 2, 4, woodMid)
+    px(ctx, -46, -3, 9, 3, ink)
+    px(ctx, -45, -2, 7, 1, woodMid)
+
+    // 6. 船首悬臂吊杆 + 暖橙长明提灯（电影暖光核心）
+    px(ctx, 29, -23, 2, 17, ink)
+    px(ctx, 29, -23, 11, 2, ink)
+    px(ctx, 30, -22, 9, 1, woodMid)
+    const swingPx = Math.round(state.lanternSwing * 4.5)
+    const lx = 39 + swingPx
+    const ly = -18
+    rope(ctx, 39, -21, lx, ly - 1, 0, ink)
+    px(ctx, lx - 2, ly - 1, 5, 6, ink)
+    px(ctx, lx - 1, ly, 3, 4, '#ffa23e')
+    px(ctx, lx, ly + 1, 1, 2, '#fff9db')
+    if (lit) {
+      px(ctx, 27, -6, 12, 1, '#f4ae5c')
+      px(ctx, 31, -5, 7, 1, '#cf7e36')
+    }
+
+    // 7. 船尾朱红纸灯笼 & 缆绳冷白小作业灯
+    px(ctx, -36, -26, 2, 18, ink)
+    px(ctx, -37, -24, 4, 5, ink)
+    px(ctx, -36, -23, 2, 3, '#d6332e')
+    px(ctx, -36, -22, 1, 1, '#ff9d88')
+    px(ctx, -20, -20, 2, 2, '#eaf8ff')
+
+    ctx.restore()
+
+    // 精细克制的自发光遮罩（紧致不糊船体，柔滑泛出电影级空气光晕）
+    const flicker = 0.89 + 0.11 * Math.sin(t * 13.4) + 0.05 * Math.sin(t * 21.7)
+    const glowAmt = pal.lantern * flicker
+    if (glowAmt > 0.05) {
+      const cosP = Math.cos(state.pitch)
+      const sinP = Math.sin(state.pitch)
+      const toW = (ox, oy) => [
+        bx + (ox * cosP - oy * sinP) * state.facing,
+        by + (ox * sinP + oy * cosP),
+      ]
+      const addGlow = (ox, oy, rad, r, g, b, mult) => {
+        const [gx, gy] = toW(ox, oy)
+        const a = Math.min(1, glowAmt * mult)
+        const grad = glowCtx.createRadialGradient(gx, gy, 0.5, gx, gy, rad)
+        grad.addColorStop(0, `rgba(${r},${g},${b},${a.toFixed(2)})`)
+        grad.addColorStop(0.32, `rgba(${r},${(g * 0.62) | 0},${(b * 0.30) | 0},${(a * 0.52).toFixed(2)})`)
+        grad.addColorStop(1, 'rgba(0,0,0,0)')
+        glowCtx.fillStyle = grad
+        glowCtx.fillRect(gx - rad, gy - rad, rad * 2, rad * 2)
+      }
+      addGlow(39 + swingPx, -16, 17, 255, 226, 152, 0.95) // 船首长明提灯
+      addGlow(-35, -22, 13, 255, 74, 66, 0.88) // 船尾猩红灯笼
+      addGlow(-20, -12, 8, 255, 196, 112, 0.45) // 船舱暖窗
+      addGlow(-19, -19, 9, 210, 244, 255, 0.58) // 绳索冷白灯
+    }
+
+    // 船首破浪像素水花与紧贴吃水线的单像素白沫亮边
+    const foam = `rgb(${pal.c[5][0] | 0},${pal.c[5][1] | 0},${pal.c[5][2] | 0})`
+    for (const s of splashes) {
+      if (s.life > 0) px(ctx, s.x, s.y, 1, 1, foam)
+    }
+    const lineW = Math.round(58 + Math.abs(state.vx) * 0.45)
+    px(ctx, bx - lineW * 0.5, by + 5, lineW, 1, foam)
+    px(ctx, bx - lineW * 0.34, by + 6, lineW * 0.68, 1, `rgba(${pal.c[4][0] | 0},${pal.c[4][1] | 0},${pal.c[4][2] | 0},0.6)`)
+  }
+
+  return { state, setKey, setTouchSteer, update, draw }
+})()
+
+// === pixel.js ===
+// 320x580 移动端高细腻度竖屏像素世界引擎：
+// 8x8 Bayer 有序抖动高耸天幕、日月光晕与斜贯银河、多层平底蓬松积云、自然国画群峰与密集松林、
+// 湖岸飞檐仙亭与炊烟，以及专为竖屏苍穹重排的三大东方奇观（沧溟玄鲲 / 蓬莱浮空仙山 / 雷海浮蛟）
+const PixelWorld = (() => {
+  const W = 320
+  const H = 580
+  const HORIZON = 368
+
+  const BAYER8 = [
+     0, 32,  8, 40,  2, 34, 10, 42,
+    48, 16, 56, 24, 50, 18, 58, 26,
+    12, 44,  4, 36, 14, 46,  6, 38,
+    60, 28, 52, 20, 62, 30, 54, 22,
+     3, 35, 11, 43,  1, 33,  9, 41,
+    51, 19, 59, 27, 49, 17, 57, 25,
+    15, 47,  7, 39, 13, 45,  5, 37,
+    63, 31, 55, 23, 61, 29, 53, 21,
+  ].map((v) => v / 64 - 0.5)
+
+  const sceneCv = document.createElement('canvas')
+  sceneCv.width = W
+  sceneCv.height = H
+  const sceneCtx = sceneCv.getContext('2d', { willReadFrequently: true })
+  const imgData = sceneCtx.createImageData(W, H)
+  const buf = imgData.data
+
+  const glowCv = document.createElement('canvas')
+  glowCv.width = W
+  glowCv.height = H
+  const glowCtx = glowCv.getContext('2d')
+
+  const stars = Array.from({ length: 165 }, (_, i) => ({
+    x: (i * 71 + 19) % W,
+    y: 12 + ((i * 53 + 17) % (HORIZON - 70)),
+    phase: i * 1.41,
+    big: i % 12 === 0,
+  }))
+  const birds = Array.from({ length: 6 }, (_, i) => ({
+    x: 35 + i * 54,
+    y: 165 + (i % 3) * 26,
+    speed: 8 + (i % 3) * 3.0,
+    phase: i * 1.6,
+  }))
+
+  // 自然雄伟的国画远山（高斯平滑群峰 + 崖壁微褶皱，彻底无锯齿尖刺）
+  const PEAKS = Array.from({ length: 16 }, (_, i) => {
+    const h = (k) => {
+      const s = Math.sin((i * 23.1 + k * 9.7) * 127.1) * 43758.5453
+      return s - Math.floor(s)
+    }
+    return {
+      cx: i * 86 + h(1) * 42,
+      w: 22 + h(2) * 30,
+      h: 28 + h(3) * 68,
+      skew: 0.74 + h(4) * 0.52,
+      cragFreq: 0.14 + h(5) * 0.12,
+      phase: h(6) * 6.28,
+    }
+  })
+  const PEAK_SPAN = 16 * 86
+
+  // 竖屏双海拔蓬松平底层积云（高云 + 中云，营造宏大纵深苍穹）
+  const CLOUDS = Array.from({ length: 14 }, (_, i) => {
+    const h = (k) => {
+      const s = Math.sin((i * 17.3 + k * 6.1) * 127.1) * 43758.5453
+      return s - Math.floor(s)
+    }
+    const highBand = i % 2 === 0
+    return {
+      x: i * 58 + h(1) * 24,
+      y: highBand ? 128 + h(2) * 42 : 216 + h(2) * 44,
+      w: 24 + h(3) * 24,
+      h: 11 + h(4) * 10,
+      speed: highBand ? 1.8 : 2.9,
+      seed: h(5) * 20,
+    }
+  })
+  const CLOUD_SPAN = 14 * 58
+
+  function hash(n) {
+    const s = Math.sin(n * 127.1 + 311.7) * 43758.5453
+    return s - Math.floor(s)
+  }
+  function noise1(x) {
+    const i = Math.floor(x)
+    const f = x - i
+    const u = f * f * (3 - 2 * f)
+    return hash(i) * (1 - u) + hash(i + 1) * u
+  }
+
+  function computeMountains(scrollX, outH, outSlope) {
+    outH.fill(0)
+    for (let x = 0; x < W; x++) {
+      const wx = (((x + scrollX) % PEAK_SPAN) + PEAK_SPAN) % PEAK_SPAN
+      let best = 0
+      for (let i = 0; i < PEAKS.length; i++) {
+        const pk = PEAKS[i]
+        let dx = wx - pk.cx
+        if (dx > PEAK_SPAN * 0.5) dx -= PEAK_SPAN
+        if (dx < -PEAK_SPAN * 0.5) dx += PEAK_SPAN
+        const effW = dx < 0 ? pk.w * pk.skew : pk.w * (1.85 - pk.skew)
+        if (Math.abs(dx) > effW * 2.4) continue
+        const t = dx / effW
+        const base = Math.exp(-t * t * 1.35) * pk.h
+        const crag = (noise1(wx * pk.cragFreq + pk.phase) - 0.5) * 7.0 * Math.exp(-t * t * 1.1)
+        const val = Math.max(0, base + crag)
+        if (val > best) best = val
+      }
+      outH[x] = best
+    }
+    for (let x = 0; x < W; x++) {
+      const l = outH[Math.max(0, x - 2)]
+      const r = outH[Math.min(W - 1, x + 2)]
+      outSlope[x] = Math.max(-1, Math.min(1, (r - l) / 5.5))
+    }
+  }
+
+  function pineLine(wx) {
+    const base = 7 + noise1(wx * 0.016 + 31.4) * 14
+    const id = Math.floor(wx / 4.8)
+    const loc = wx / 4.8 - id
+    const treeH = hash(id * 3.7) * 13 + 3
+    const cone = Math.max(0, 1 - Math.abs(loc - 0.5) * 2.15) * treeH
+    const island = Math.max(0, Math.sin(wx * 0.0064 + 1.8) * 0.65 + 0.18)
+    return (base + cone) * Math.min(1, island * 1.45)
+  }
+
+  function setPx(idx, rgb) {
+    buf[idx] = rgb[0] | 0
+    buf[idx + 1] = rgb[1] | 0
+    buf[idx + 2] = rgb[2] | 0
+    buf[idx + 3] = 255
+  }
+
+  function ditherColor(x, y, val, palC) {
+    const b = BAYER8[(x & 7) + ((y & 7) << 3)]
+    const idx = Math.max(0, Math.min(5, Math.floor(val + b + 0.5)))
+    return palC[idx]
+  }
+
+  function drawShorePavilion(ctx, gCtx, worldX, t, pal, nearArr) {
+    const period = 420
+    const scroll = worldX * 0.18
+    const baseIdx = Math.floor(scroll / period)
+    for (let k = baseIdx; k <= baseIdx + 2; k++) {
+      const px0 = Math.round(k * period + 240 - scroll)
+      if (px0 < 22 || px0 > W - 24) continue
+      const groundH = nearArr[Math.max(0, Math.min(W - 1, px0))]
+      if (groundH < 7) continue
+      const yBase = Math.round(HORIZON - Math.min(14, groundH * 0.45))
+      const dark = `rgb(${pal.c[0][0] | 0},${pal.c[0][1] | 0},${pal.c[0][2] | 0})`
+      const mid = `rgb(${pal.c[1][0] | 0},${pal.c[1][1] | 0},${pal.c[1][2] | 0})`
+      const hi = `rgb(${pal.c[4][0] | 0},${pal.c[4][1] | 0},${pal.c[4][2] | 0})`
+
+      ctx.fillStyle = dark
+      ctx.fillRect(px0 - 11, yBase - 8, 22, 9)
+      ctx.fillRect(px0 - 15, yBase - 9, 30, 2)
+      ctx.fillRect(px0 - 17, yBase - 10, 4, 1)
+      ctx.fillRect(px0 + 13, yBase - 10, 4, 1)
+      ctx.fillRect(px0 - 8, yBase - 15, 16, 6)
+      ctx.fillRect(px0 - 11, yBase - 16, 22, 2)
+      ctx.fillRect(px0 - 5, yBase - 19, 10, 3)
+      ctx.fillRect(px0 - 1, yBase - 22, 2, 3)
+      ctx.fillStyle = mid
+      ctx.fillRect(px0 - 9, yBase - 7, 18, 6)
+
+      ctx.fillStyle = pal.lantern > 0.35 ? '#fff0bd' : hi
+      ctx.fillRect(px0 - 7, yBase - 5, 3, 3)
+      ctx.fillRect(px0 - 1, yBase - 5, 3, 3)
+      ctx.fillRect(px0 + 5, yBase - 5, 3, 3)
+      ctx.fillRect(px0 - 3, yBase - 13, 2, 2)
+      ctx.fillRect(px0 + 2, yBase - 13, 2, 2)
+
+      for (let s = 0; s < 5; s++) {
+        const phase = (t * 0.85 + s * 0.44) % 2.4
+        const sx = Math.round(px0 + 6 + Math.sin(phase * 2.8 + s) * 2.2 + phase * 2.8)
+        const sy = Math.round(yBase - 17 - phase * 6.5)
+        ctx.fillStyle = `rgba(${pal.c[4][0] | 0},${pal.c[4][1] | 0},${pal.c[4][2] | 0},${(0.45 * (1 - phase / 2.4)).toFixed(2)})`
+        ctx.fillRect(sx, sy, 1, 1)
+      }
+      if (pal.lantern > 0.4) {
+        const g = gCtx.createRadialGradient(px0, yBase - 5, 1, px0, yBase - 5, 11)
+        g.addColorStop(0, `rgba(255, 218, 136, ${(pal.lantern * 0.4).toFixed(2)})`)
+        g.addColorStop(1, 'rgba(255, 180, 80, 0)')
+        gCtx.fillStyle = g
+        gCtx.fillRect(px0 - 11, yBase - 16, 22, 22)
+      }
+    }
+  }
+
+  // 专为竖屏高耸苍穹重排的三大东方奇观
+  function drawWonder(ctx, gCtx, event, t, pal) {
+    if (!event || event.alpha <= 0.01) return
+    const a = event.alpha
+    const col = (idx, alpha = a) =>
+      `rgba(${pal.c[idx][0] | 0},${pal.c[idx][1] | 0},${pal.c[idx][2] | 0},${alpha.toFixed(2)})`
+
+    if (event.type === 'kun') {
+      // 奇观 1：沧溟玄鲲——右侧深海破浪拱起的庞大巨鲲与高耸弯月尾鳍
+      const cx = Math.round(234 - event.progress * 18)
+      const rise = Math.sin(Math.min(1, a) * Math.PI * 0.5)
+      const waterY = HORIZON
+      const archH = Math.round(rise * 52)
+
+      for (let dx = -84; dx <= 76; dx++) {
+        const nx = dx / 80
+        if (Math.abs(nx) >= 1) continue
+        const bump = 1 + 0.08 * Math.sin(dx * 0.1)
+        const profile = Math.pow(1 - nx * nx, 0.68) * (1 - 0.24 * nx) * bump
+        const topY = Math.round(waterY - profile * archH + Math.sin(dx * 0.1 - t * 1.4) * 0.7)
+        for (let y = topY; y < waterY; y++) {
+          const depth = (y - topY) / Math.max(1, waterY - topY)
+          const b = BAYER8[((cx + dx) & 7) + ((y & 7) << 3)]
+          const plate = (dx + y) % 13 === 0 && depth < 0.45 ? 0.45 : 0
+          const shade = depth < 0.18 ? 2.4 - depth * 6.5 + b : 0.78 - depth * 0.58 + plate + b
+          ctx.fillStyle = col(Math.max(0, Math.min(3, Math.floor(shade + 0.5))))
+          ctx.fillRect(cx + dx, y, 1, 1)
+        }
+        if (dx > -40 && dx < 46 && dx % 10 === 0) {
+          ctx.fillStyle = col(2)
+          ctx.fillRect(cx + dx, topY - 2, 3, 2)
+          ctx.fillStyle = col(0)
+          ctx.fillRect(cx + dx + 1, topY - 3, 1, 1)
+        }
+        if (Math.abs(dx) > 62 && ((dx + Math.floor(t * 9)) & 3) === 0) {
+          ctx.fillStyle = col(5, a * 0.82)
+          ctx.fillRect(cx + dx, waterY - 1, 2, 1)
+        }
+      }
+      // 弯月巨尾
+      const tx = cx + 68
+      const ty = waterY - Math.round(rise * 6)
+      for (let i = 0; i < 36; i++) {
+        const k = i / 35
+        const x1 = tx + Math.round(k * 26 - Math.sin(k * Math.PI) * 5)
+        const y1 = ty - Math.round(Math.pow(k, 0.82) * 42 * rise)
+        const thick = Math.max(1, Math.round((1 - k * 0.72) * 8))
+        ctx.fillStyle = col(0)
+        ctx.fillRect(x1, y1, thick, Math.max(2, Math.round(thick * 0.7)))
+        ctx.fillStyle = col(3, a * 0.85)
+        ctx.fillRect(x1, y1, 1, 1)
+      }
+      // 狭长威严幽青灵目
+      const ex = cx - 44
+      const ey = waterY - Math.round(archH * 0.52)
+      ctx.fillStyle = col(0)
+      ctx.fillRect(ex - 2, ey - 1, 8, 4)
+      ctx.fillStyle = '#5ee8dc'
+      ctx.fillRect(ex - 1, ey, 6, 2)
+      ctx.fillStyle = '#e6fffb'
+      ctx.fillRect(ex + 1, ey, 2, 1)
+      for (let i = 0; i < 8; i++) {
+        const pulse = Math.sin(t * 2.4 - i * 0.55)
+        if (pulse > 0.25) {
+          ctx.fillStyle = `rgba(148, 250, 238, ${(a * pulse * 0.72).toFixed(2)})`
+          ctx.fillRect(cx - 28 + i * 10, waterY - Math.round(archH * (0.66 - i * 0.05)), 3, 1)
+        }
+      }
+      const g = gCtx.createRadialGradient(ex + 2, ey + 1, 1, ex + 2, ey + 1, 10)
+      g.addColorStop(0, `rgba(140, 255, 240, ${(a * 0.8).toFixed(2)})`)
+      g.addColorStop(0.5, `rgba(62, 200, 215, ${(a * 0.34).toFixed(2)})`)
+      g.addColorStop(1, 'rgba(40, 180, 210, 0)')
+      gCtx.fillStyle = g
+      gCtx.fillRect(ex - 9, ey - 10, 22, 22)
+    } else if (event.type === 'penglai') {
+      // 奇观 2：蓬莱海市——竖屏绝杀！高悬苍穹的三座浮空仙山与百余像素银瀑直落入海
+      const hover = Math.round(Math.sin(t * 1.1) * 3.0)
+      const cx = 204
+      const cy = Math.round(206 + hover - (1 - a) * 20)
+
+      const drawFloatIsland = (ox, oy, rw, topH, botH, baseC) => {
+        for (let dx = -rw; dx <= rw; dx++) {
+          const nx = dx / rw
+          const crag = 0.78 + 0.22 * Math.sin(dx * 0.36 + ox)
+          const tH = Math.round((1 - nx * nx) * topH * crag)
+          const bH = Math.round(Math.pow(1 - Math.abs(nx), 1.38) * botH * crag)
+          for (let y = oy - tH; y <= oy + bH; y++) {
+            const b = BAYER8[((ox + dx) & 7) + ((y & 7) << 3)]
+            const lit = dx < 0 ? 0.72 : -0.35
+            const v = baseC + lit + ((oy - y) / Math.max(1, topH + botH)) * 1.45 + b
+            ctx.fillStyle = col(Math.max(0, Math.min(4, Math.floor(v + 0.5))))
+            ctx.fillRect(ox + dx, y, 1, 1)
+          }
+        }
+      }
+      drawFloatIsland(cx - 56, cy + 20, 21, 13, 28, 1.45)
+      drawFloatIsland(cx + 58, cy + 12, 24, 15, 34, 1.45)
+      drawFloatIsland(cx, cy, 40, 24, 52, 0.92)
+
+      // 岛顶青松精准贴合实体
+      ctx.fillStyle = col(0)
+      for (const tx of [-20, -14, 15, 21]) {
+        const nx = tx / 40
+        const crag = 0.78 + 0.22 * Math.sin(tx * 0.36 + cx)
+        const topY = cy - Math.round((1 - nx * nx) * 24 * crag)
+        ctx.fillRect(cx + tx, topY - 4, 1, 5)
+        ctx.fillRect(cx + tx - 2, topY - 2, 5, 2)
+        ctx.fillRect(cx + tx - 1, topY - 4, 3, 2)
+      }
+
+      // 悬链云桥连三峰
+      ctx.fillStyle = col(0)
+      for (let x = cx - 46; x <= cx + 46; x++) {
+        const sag = Math.round(Math.sin(((x - (cx - 46)) / 92) * Math.PI) * 7)
+        ctx.fillRect(x, cy - 6 + sag, 1, 1)
+      }
+
+      // 长达 160px 的垂空银瀑直落沧海！
+      for (let y = cy - 2; y < HORIZON - 2; y++) {
+        if (((y - Math.floor(t * 26)) & 3) !== 0) {
+          ctx.fillStyle = col(5, a * 0.78)
+          ctx.fillRect(cx + 12, y, 1, 1)
+          if (y < cy + 92) ctx.fillRect(cx - 14, y + 8, 1, 1)
+        }
+      }
+
+      // 山巅重檐蓬莱仙殿
+      const py = cy - 23
+      ctx.fillStyle = col(0)
+      ctx.fillRect(cx - 15, py - 6, 30, 7)
+      ctx.fillRect(cx - 20, py - 7, 40, 2)
+      ctx.fillRect(cx - 22, py - 8, 4, 1)
+      ctx.fillRect(cx + 18, py - 8, 4, 1)
+      ctx.fillRect(cx - 10, py - 14, 20, 7)
+      ctx.fillRect(cx - 14, py - 15, 28, 2)
+      ctx.fillRect(cx - 16, py - 16, 4, 1)
+      ctx.fillRect(cx + 12, py - 16, 4, 1)
+      ctx.fillRect(cx - 6, py - 20, 12, 5)
+      ctx.fillRect(cx - 1, py - 25, 2, 5)
+      ctx.fillStyle = col(1)
+      ctx.fillRect(cx - 13, py - 5, 26, 5)
+      ctx.fillRect(cx - 8, py - 13, 16, 5)
+      ctx.fillStyle = '#fff0bc'
+      for (let wx = -10; wx <= 8; wx += 4) ctx.fillRect(cx + wx, py - 4, 2, 2)
+      ctx.fillRect(cx - 4, py - 12, 2, 2)
+      ctx.fillRect(cx + 2, py - 12, 2, 2)
+
+      const g = gCtx.createRadialGradient(cx, py - 8, 1, cx, py - 8, 14)
+      g.addColorStop(0, `rgba(255, 224, 145, ${(a * 0.52).toFixed(2)})`)
+      g.addColorStop(1, 'rgba(255, 185, 85, 0)')
+      gCtx.fillStyle = g
+      gCtx.fillRect(cx - 14, py - 22, 28, 28)
+    } else if (event.type === 'dragon') {
+      // 奇观 3：雷海浮蛟——高空雷云间盘旋俯冲的像素沧蛟
+      const baseX = 186
+      const baseY = 198
+      for (let i = 0; i <= 115; i++) {
+        const k = i / 115
+        const sx = Math.round(baseX - 72 + k * 158)
+        const sy = Math.round(baseY + Math.sin(k * 8.4 - t * 2.4) * 24 + k * 18)
+        const rad = Math.max(1, Math.round((1 - Math.abs(k - 0.3) * 0.92) * 6.2))
+        for (let dy = -rad; dy <= rad; dy++) {
+          for (let dx = -rad; dx <= rad; dx++) {
+            if (dx * dx + dy * dy > rad * rad) continue
+            ctx.fillStyle = col(dy < -rad * 0.35 ? 2 : 0)
+            ctx.fillRect(sx + dx, sy + dy, 1, 1)
+          }
+        }
+        if (i % 5 === 0) {
+          ctx.fillStyle = col(3)
+          ctx.fillRect(sx, sy - rad - 3, 1, 3)
+        }
+      }
+      const hx = Math.round(baseX - 74)
+      const hy = Math.round(baseY + Math.sin(-t * 2.4) * 24)
+      ctx.fillStyle = col(0)
+      ctx.fillRect(hx - 11, hy - 5, 15, 9)
+      ctx.fillRect(hx - 16, hy - 2, 6, 5)
+      ctx.fillRect(hx - 4, hy - 12, 2, 7)
+      ctx.fillRect(hx + 1, hy - 13, 2, 8)
+      ctx.fillStyle = '#ffe27c'
+      ctx.fillRect(hx - 6, hy - 2, 3, 2)
+      const g = gCtx.createRadialGradient(hx - 5, hy - 1, 0.5, hx - 5, hy - 1, 7)
+      g.addColorStop(0, `rgba(255, 224, 118, ${(a * 0.72).toFixed(2)})`)
+      g.addColorStop(1, 'rgba(255, 140, 40, 0)')
+      gCtx.fillStyle = g
+      gCtx.fillRect(hx - 13, hy - 9, 16, 16)
+    }
+  }
+
+  const farArr = new Float32Array(W)
+  const farSlope = new Float32Array(W)
+  const nearArr = new Float32Array(W)
+  const cloudLum = new Float32Array(W * HORIZON)
+
+  function render(t, pal, worldX, event) {
+    const sunX = pal.sunPos[0] * W
+    // 竖屏中将天体置于优雅的高空视点（避开顶栏抬头又留足下方云山倒影）
+    const sunY = (0.24 + pal.sunPos[1] * 0.56) * HORIZON
+    const sunR = pal.sunSize * 1.15
+    const flashBoost = Weather.state.flash * 1.65
+
+    computeMountains(worldX * 0.06, farArr, farSlope)
+    for (let x = 0; x < W; x++) nearArr[x] = pineLine(x + worldX * 0.18 + 310)
+
+    cloudLum.fill(-9)
+    for (const cl of CLOUDS) {
+      const cx0 = (((cl.x - worldX * 0.02 - t * cl.speed) % CLOUD_SPAN) + CLOUD_SPAN) % CLOUD_SPAN - 48
+      if (cx0 < -58 || cx0 > W + 58) continue
+      const x0 = Math.max(0, Math.floor(cx0 - cl.w))
+      const x1 = Math.min(W - 1, Math.ceil(cx0 + cl.w))
+      for (let x = x0; x <= x1; x++) {
+        const nx = (x - cx0) / cl.w
+        const env = Math.pow(Math.max(0, 1 - nx * nx), 0.72)
+        const p1 = Math.max(0, 1 - Math.pow((nx + 0.36) / 0.52, 2))
+        const p2 = Math.max(0, 1 - Math.pow((nx - 0.04) / 0.56, 2)) * 1.15
+        const p3 = Math.max(0, 1 - Math.pow((nx - 0.42) / 0.48, 2)) * 0.92
+        const puff = Math.max(p1, p2, p3) + 0.10 * (noise1(x * 0.16 + cl.seed) - 0.5)
+        const topY = Math.max(24, Math.floor(cl.y - env * cl.h * puff * 1.18))
+        const botY = Math.min(HORIZON - 36, Math.ceil(cl.y + env * 3.0 + (noise1(x * 0.12 + cl.seed) - 0.5) * 1.6))
+        const span = Math.max(3, botY - topY)
+        for (let y = topY; y <= botY; y++) {
+          const topRatio = (botY - y) / span
+          const val = pal.storm > 0.4
+            ? 0.92 + topRatio * 1.25
+            : 2.75 + Math.pow(topRatio, 0.85) * 2.05
+          const pos = y * W + x
+          if (val > cloudLum[pos]) cloudLum[pos] = val
+        }
+      }
+    }
+
+    for (let y = 0; y < HORIZON; y++) {
+      const yf = y / HORIZON
+      const skyGrad = 0.25 + Math.pow(yf, 1.45) * 2.65 - pal.storm * 0.85
+      for (let x = 0; x < W; x++) {
+        const idx = (y * W + x) << 2
+        const dx = x - sunX
+        const dy = y - sunY
+        const dist = Math.hypot(dx, dy)
+
+        let lum = skyGrad + Math.exp(-dist / (sunR * 2.6 + 12)) * (2.45 - pal.storm * 1.1)
+        if (pal.stars > 0.4) {
+          const mw = Math.abs(x * 0.72 + y * 0.55 - 240 + Math.sin(y * 0.03) * 18)
+          if (mw < 34) lum += (1 - mw / 34) * 0.85 * pal.stars
+        }
+        if (y > HORIZON - 64) {
+          lum += ((y - (HORIZON - 64)) / 64) * pal.mist * 1.45
+        }
+
+        const cVal = cloudLum[y * W + x]
+        if (cVal > -5) lum = Math.max(lum * 0.5 + cVal * 0.5, cVal)
+
+        if (dist < sunR) {
+          let body = 5
+          if (pal.isMoon > 0.5) {
+            const c1 = Math.hypot(dx - 4.0, dy + 2.5) < 3.8
+            const c2 = Math.hypot(dx + 4.8, dy - 3.0) < 2.8
+            const c3 = Math.hypot(dx - 0.8, dy + 6.0) < 2.1
+            const c4 = Math.hypot(dx + 2.2, dy + 4.0) < 1.5
+            if (c1 || c2 || c3 || c4) body = 3
+          }
+          setPx(idx, pal.c[body])
+          continue
+        }
+
+        const fy = HORIZON - farArr[x]
+        if (y >= fy && farArr[x] > 1.2) {
+          const dFrac = (y - fy) / Math.max(1, farArr[x])
+          // 平滑连续的国画水墨山坡明暗过渡（柔和无硬竖线）
+          const sunBias = Math.max(-1, Math.min(1, (sunX - x) / 90))
+          const faceLit = (farSlope[x] * sunBias * 0.5 + 0.5) * 0.85
+          const mLum = 1.12 - dFrac * 0.72 + faceLit + pal.mist * 0.85 + flashBoost * 0.5
+          setPx(idx, ditherColor(x, y, mLum, pal.c))
+          continue
+        }
+
+        const ny = HORIZON - nearArr[x]
+        if (y >= ny && nearArr[x] > 1.0) {
+          const nFrac = (y - ny) / Math.max(1, nearArr[x])
+          const nLum = 0.82 - nFrac * 0.62 + pal.mist * 0.45 + flashBoost * 0.35
+          setPx(idx, ditherColor(x, y, nLum, pal.c))
+          continue
+        }
+
+        setPx(idx, ditherColor(x, y, lum + flashBoost, pal.c))
+      }
+    }
+
+    for (let y = HORIZON; y < H; y++) {
+      const yf = (y - HORIZON) / (H - HORIZON)
+      for (let x = 0; x < W; x++) {
+        const idx = (y * W + x) << 2
+        setPx(idx, ditherColor(x, y, 0.82 - yf * 0.76, pal.c))
+      }
+    }
+    sceneCtx.putImageData(imgData, 0, 0)
+
+    glowCtx.clearRect(0, 0, W, H)
+    const sg = glowCtx.createRadialGradient(sunX, sunY, sunR * 0.3, sunX, sunY, sunR * 2.5)
+    const sc = pal.c[5]
+    sg.addColorStop(0, `rgba(${sc[0] | 0},${sc[1] | 0},${sc[2] | 0},${(0.62 - pal.storm * 0.38).toFixed(2)})`)
+    sg.addColorStop(1, 'rgba(0,0,0,0)')
+    glowCtx.fillStyle = sg
+    glowCtx.fillRect(sunX - sunR * 2.7, sunY - sunR * 2.7, sunR * 5.4, sunR * 5.4)
+
+    if (pal.stars > 0.05) {
+      const sCol = pal.c[5]
+      for (const st of stars) {
+        const tw = 0.45 + 0.55 * Math.sin(t * 2.1 + st.phase)
+        if (tw * pal.stars < 0.28) continue
+        if (st.y >= HORIZON - farArr[st.x] - 2) continue
+        sceneCtx.fillStyle = `rgba(${sCol[0] | 0},${sCol[1] | 0},${sCol[2] | 0},${(tw * pal.stars).toFixed(2)})`
+        sceneCtx.fillRect(st.x, st.y, 1, 1)
+        if (st.big && tw > 0.7) {
+          sceneCtx.fillRect(st.x - 1, st.y, 3, 1)
+          sceneCtx.fillRect(st.x, st.y - 1, 1, 3)
+        }
+      }
+    }
+
+    drawShorePavilion(sceneCtx, glowCtx, worldX, t, pal, nearArr)
+    drawWonder(sceneCtx, glowCtx, event, t, pal)
+
+    if (pal.storm < 0.35 && pal.stars < 0.65) {
+      sceneCtx.fillStyle = `rgb(${pal.c[0][0] | 0},${pal.c[0][1] | 0},${pal.c[0][2] | 0})`
+      for (const b of birds) {
+        const bx = (((b.x - worldX * 0.12 + t * b.speed) % (W + 40)) + (W + 40)) % (W + 40) - 20
+        const by = Math.round(b.y + Math.sin(t * 1.4 + b.phase) * 5)
+        const up = Math.sin(t * 7.2 + b.phase) > 0 ? -1 : 1
+        sceneCtx.fillRect(bx | 0, by, 1, 1)
+        sceneCtx.fillRect((bx - 2) | 0, by + up, 2, 1)
+        sceneCtx.fillRect((bx + 1) | 0, by + up, 2, 1)
+      }
+    }
+
+    Boat.draw(sceneCtx, glowCtx, t, pal, HORIZON)
+    Weather.drawSkyEffects(sceneCtx, glowCtx, pal, HORIZON)
+  }
+
+  return { W, H, HORIZON, sceneCv, glowCv, render }
+})()
+
+// === postgl.js ===
+// WebGL 2 电影后处理与双纹理上传管线（sceneTex: NEAREST 硬朗像素 | glowTex: LINEAR 柔滑泛光）
+const PostGL = (() => {
+  const cv = document.getElementById('view')
+  const gl = cv.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true })
+  const U = {}
+  let sceneTex = null
+  let glowTex = null
+
+  function compile(type, src) {
+    const s = gl.createShader(type)
+    gl.shaderSource(s, src)
+    gl.compileShader(s)
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      throw new Error(gl.getShaderInfoLog(s))
+    }
+    return s
+  }
+
+  function makeTex(unit, filter) {
+    gl.activeTexture(gl.TEXTURE0 + unit)
+    const tex = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, tex)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter)
+    return tex
+  }
+
+  function init() {
+    if (!gl) throw new Error('浏览器不支持 WebGL 2')
+    const pg = gl.createProgram()
+    gl.attachShader(
+      pg,
+      compile(
+        gl.VERTEX_SHADER,
+        '#version 300 es\nvoid main(){gl_Position=vec4(vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.,0.,1.);}',
+      ),
+    )
+    gl.attachShader(pg, compile(gl.FRAGMENT_SHADER, document.getElementById('post-frag').textContent.trim()))
+    gl.linkProgram(pg)
+    if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(pg))
+    }
+    gl.useProgram(pg)
+
+    const n = gl.getProgramParameter(pg, gl.ACTIVE_UNIFORMS)
+    for (let i = 0; i < n; i++) {
+      const name = gl.getActiveUniform(pg, i).name
+      U[name] = gl.getUniformLocation(pg, name)
+    }
+
+    sceneTex = makeTex(0, gl.NEAREST)
+    glowTex = makeTex(1, gl.LINEAR)
+    gl.uniform1i(U.uScene, 0)
+    gl.uniform1i(U.uGlow, 1)
+  }
+
+  function resize() {
+    const stage = document.getElementById('stage')
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    cv.width = Math.max(2, Math.round(stage.clientWidth * dpr))
+    cv.height = Math.max(2, Math.round(stage.clientHeight * dpr))
+    gl.viewport(0, 0, cv.width, cv.height)
+  }
+
+  function render(p) {
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, sceneTex)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, p.sceneCv)
+
+    gl.activeTexture(gl.TEXTURE1)
+    gl.bindTexture(gl.TEXTURE_2D, glowTex)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, p.glowCv)
+
+    gl.uniform2f(U.uRes, cv.width, cv.height)
+    gl.uniform2f(U.uWorldSize, p.w, p.h)
+    gl.uniform3f(U.uCam, p.camX, p.camY, p.zoom)
+    gl.uniform2f(U.uSunPos, p.sunX, p.sunY)
+    gl.uniform3fv(U.uRayColor, p.rayColor)
+    gl.uniform3fv(U.uWaterTint, p.waterTint)
+    gl.uniform3fv(U.uHighlightCol, p.highlightCol)
+    gl.uniform1f(U.uTime, p.time)
+    gl.uniform1f(U.uWorldX, p.worldX)
+    gl.uniform1f(U.uHorizon, p.horizon)
+    gl.uniform1f(U.uWaveAmp, p.waveAmp)
+    gl.uniform1f(U.uRays, p.rays)
+    gl.uniform1f(U.uBloom, p.bloom)
+    gl.uniform1f(U.uMist, p.mist)
+    gl.uniform1f(U.uStorm, p.storm)
+    gl.uniform1f(U.uFlash, p.flash)
+    gl.uniform1f(U.uCinematic, p.cinematic)
+
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+  }
+
+  return { init, resize, render }
+})()
+
+// === main.js ===
+// 主循环、静默近景 ↔ 事件电影宽广留白双态运镜、天象流转与奇观触发控制
+const $ = (id) => document.getElementById(id)
+
+const EVENTS = [
+  { type: 'kun', title: '沧 溟 现 鲲', sub: '远海暗涌翻腾 · 巨兽灵目缓缓苏醒', dur: 11.5 },
+  { type: 'penglai', title: '蓬 莱 海 市', sub: '云霭开处见三峰浮空 · 仙阁明灯遥相呼应', dur: 11.5 },
+  { type: 'dragon', title: '雷 海 浮 蛟', sub: '长风裂云 · 沧蛟盘旋于天际雷隙之间', dur: 11.5 },
+]
+
+const SEA_ZONES = ['东海 · 沧溟浅域', '蓬莱外海 · 灵雾带', '扶桑远洋 · 归墟边缘', '玄溟深渊 · 暗潮界']
+
+const stageEl = $('stage')
+
+const app = {
+  t: 1.5,
+  targetWeather: 'sunrise',
+  pal: Palettes.cloneState('sunrise'),
+  autoCycle: false,
+  cycleTimer: 0,
+  clean: false,
+  // 静默近景 (0: zoom 1.24 精致细颗粒) ↔ 事件电影宽广留白 (1: zoom 1.0 高耸竖屏全景)
+  cinematic: 0,
+  camX: 0.49,
+  camY: 0.56,
+  zoom: 1.24,
+  event: null,
+  eventCursor: 0,
+  nextAutoEventDist: 380,
+}
+
+function triggerEvent(forceIdx) {
+  const idx = typeof forceIdx === 'number' ? forceIdx % EVENTS.length : app.eventCursor++ % EVENTS.length
+  const def = EVENTS[idx]
+  app.event = {
+    type: def.type,
+    title: def.title,
+    sub: def.sub,
+    timer: 0,
+    dur: def.dur,
+    alpha: 0,
+    progress: 0,
+  }
+  $('eventTitle').textContent = def.title
+  $('eventSub').textContent = def.sub
+  stageEl.classList.add('cinematic')
+  if (def.type === 'dragon' && app.pal.storm > 0.4) Weather.spawnBolt()
+}
+
+function endEvent() {
+  app.event = null
+  stageEl.classList.remove('cinematic')
+}
+
+function setWeather(key) {
+  if (!Palettes.PRESETS[key]) return
+  app.targetWeather = key
+  document.querySelectorAll('#weatherBtns button').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.weather === key)
+  })
+}
+
+function updateUI() {
+  const p = app.pal
+  const hi = p.c[5]
+  document.documentElement.style.setProperty('--ink', `rgb(${hi[0] | 0},${hi[1] | 0},${hi[2] | 0})`)
+  document.documentElement.style.setProperty(
+    '--ink-soft',
+    `rgba(${hi[0] | 0},${hi[1] | 0},${hi[2] | 0},0.74)`,
+  )
+  const zoneIdx = Math.abs(Math.floor(Boat.state.worldX / 480)) % SEA_ZONES.length
+  $('seaTitle').textContent = SEA_ZONES[zoneIdx]
+  $('weatherLine').textContent = `${p.name} · ${p.clock}`
+  $('cameraTag').textContent = app.event ? '奇观远景 · 宽广留白' : '静默航行 · 精致近景'
+
+  const knots = (Math.abs(Boat.state.vx) * 0.24).toFixed(1)
+  const li = (Math.abs(Boat.state.worldX) / 42).toFixed(1)
+  $('knotReadout').textContent = Boat.state.anchored ? '已抛锚' : `${knots} 节`
+  $('distReadout').textContent = `航程 ${li} 里`
+}
+
+function bindUI() {
+  document.querySelectorAll('#weatherBtns button').forEach((btn) => {
+    btn.onclick = () => {
+      app.autoCycle = false
+      $('btnCycle').setAttribute('aria-pressed', 'false')
+      setWeather(btn.dataset.weather)
+    }
+  })
+
+  $('btnAuto').onclick = () => {
+    Boat.state.autoCruise = !Boat.state.autoCruise
+    if (Boat.state.autoCruise) Boat.state.anchored = false
+    $('btnAuto').setAttribute('aria-pressed', String(Boat.state.autoCruise))
+  }
+
+  $('btnEvent').onclick = () => {
+    if (app.event) endEvent()
+    else triggerEvent()
+  }
+
+  $('btnCycle').onclick = () => {
+    app.autoCycle = !app.autoCycle
+    app.cycleTimer = 0
+    $('btnCycle').setAttribute('aria-pressed', String(app.autoCycle))
+  }
+
+  const toggleClean = () => {
+    app.clean = !app.clean
+    stageEl.classList.toggle('clean', app.clean)
+  }
+  $('btnHide').onclick = toggleClean
+
+  // 移动端原生触控：按住画布左侧左航、按住右侧右航；双击切换净屏
+  const view = $('view')
+  let lastTap = 0
+  view.addEventListener('pointerdown', (e) => {
+    const rect = view.getBoundingClientRect()
+    const relX = (e.clientX - rect.left) / rect.width
+    Boat.setTouchSteer(relX < 0.5 ? -1 : 1)
+    $('btnAuto').setAttribute('aria-pressed', 'false')
+    $('hint').classList.add('fade')
+  })
+  const stopTouch = () => Boat.setTouchSteer(0)
+  view.addEventListener('pointerup', () => {
+    stopTouch()
+    const now = performance.now()
+    if (now - lastTap < 300) {
+      toggleClean()
+      lastTap = 0
+    } else lastTap = now
+  })
+  view.addEventListener('pointercancel', stopTouch)
+  view.addEventListener('pointerleave', stopTouch)
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyH') toggleClean()
+    if (e.code === 'KeyE') {
+      if (app.event) endEvent()
+      else triggerEvent()
+    }
+    if (e.code === 'Space') {
+      e.preventDefault()
+      Boat.state.anchored = !Boat.state.anchored
+      if (Boat.state.anchored) {
+        Boat.state.autoCruise = false
+        $('btnAuto').setAttribute('aria-pressed', 'false')
+      }
+    }
+    Boat.setKey(e.code, true)
+    if (['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+      $('btnAuto').setAttribute('aria-pressed', 'false')
+      $('hint').classList.add('fade')
+    }
+  })
+  window.addEventListener('keyup', (e) => Boat.setKey(e.code, false))
+}
+
+let lastMs = 0
+function tick(ms) {
+  const dt = Math.min(0.05, (ms - lastMs) * 0.001 || 0.016)
+  lastMs = ms
+  app.t += dt
+
+  // 天象自动流转（可选）
+  if (app.autoCycle) {
+    app.cycleTimer += dt
+    if (app.cycleTimer > 9.5) {
+      app.cycleTimer = 0
+      const idx = (Palettes.ORDER.indexOf(app.targetWeather) + 1) % Palettes.ORDER.length
+      setWeather(Palettes.ORDER[idx])
+    }
+  }
+  Palettes.blendTowards(app.pal, app.targetWeather, 1 - Math.exp(-dt * 1.45))
+
+  // 航行达到一定航程自动触发一次海上奇观事件（无缝推拉电影镜头）
+  if (!app.event && Math.abs(Boat.state.worldX) > app.nextAutoEventDist) {
+    app.nextAutoEventDist += 420
+    triggerEvent()
+  }
+
+  // 更新奇观事件进度与淡入淡出
+  if (app.event) {
+    app.event.timer += dt
+    app.event.progress = Math.min(1, app.event.timer / app.event.dur)
+    const fadeIn = Math.min(1, app.event.timer / 2.2)
+    const fadeOut = Math.min(1, (app.event.dur - app.event.timer) / 2.0)
+    app.event.alpha = Math.max(0, Math.min(fadeIn, fadeOut))
+    if (app.event.timer >= app.event.dur) endEvent()
+  }
+
+  // 移动端竖屏双态运镜：静默近景 (zoom 1.24 像素极细又看清船与修士) ↔ 事件宽广留白 (zoom 1.0 全景大苍穹)
+  const targetCine = app.event ? 1 : 0
+  app.cinematic += (targetCine - app.cinematic) * (1 - Math.exp(-dt * 1.65))
+  const tZoom = 1.24 * (1 - app.cinematic) + 1.0 * app.cinematic
+  const tCamX = (Boat.state.screenX / PixelWorld.W) * (1 - app.cinematic) + 0.5 * app.cinematic
+  const tCamY = 0.56 * (1 - app.cinematic) + 0.5 * app.cinematic
+  const kCam = 1 - Math.exp(-dt * 2.1)
+  app.zoom += (tZoom - app.zoom) * kCam
+  app.camX += (tCamX - app.camX) * kCam
+  app.camY += (tCamY - app.camY) * kCam
+
+  // 更新天气、单桅渔舟、像素世界与电影后处理
+  Weather.update(dt, app.t, app.pal, Boat.state.vx)
+  Boat.update(dt, app.t, app.pal, PixelWorld.HORIZON, app.cinematic)
+  PixelWorld.render(app.t, app.pal, Boat.state.worldX, app.event)
+
+  const hi = app.pal.c[5]
+  PostGL.render({
+    sceneCv: PixelWorld.sceneCv,
+    glowCv: PixelWorld.glowCv,
+    w: PixelWorld.W,
+    h: PixelWorld.H,
+    camX: app.camX,
+    camY: app.camY,
+    zoom: app.zoom,
+    sunX: app.pal.sunPos[0],
+    sunY: app.pal.sunPos[1],
+    rayColor: app.pal.rayColor,
+    waterTint: app.pal.waterTint,
+    highlightCol: [hi[0] / 255, hi[1] / 255, hi[2] / 255],
+    time: app.t,
+    worldX: Boat.state.worldX,
+    horizon: PixelWorld.HORIZON / PixelWorld.H,
+    waveAmp: app.pal.waveAmp,
+    rays: app.pal.rays,
+    bloom: app.pal.bloom,
+    mist: app.pal.mist,
+    storm: app.pal.storm,
+    flash: Weather.state.flash,
+    cinematic: app.cinematic,
+  })
+
+  updateUI()
+  requestAnimationFrame(tick)
+}
+
+function boot() {
+  PostGL.init()
+  PostGL.resize()
+  window.addEventListener('resize', PostGL.resize)
+  bindUI()
+  const qs = new URLSearchParams(location.search)
+  const initW = qs.get('w')
+  if (initW && Palettes.PRESETS[initW]) {
+    app.targetWeather = initW
+    app.pal = Palettes.cloneState(initW)
+    setWeather(initW)
+  } else {
+    setWeather('sunrise')
+  }
+  const initEv = qs.get('ev')
+  if (initEv !== null && initEv !== '') {
+    triggerEvent(Number(initEv) || 0)
+    app.cinematic = 1
+    app.zoom = 1.0
+    app.camX = 0.5
+    app.camY = 0.5
+    if (app.event) {
+      app.event.timer = 3.5
+      app.event.alpha = 1
+      app.event.progress = 0.3
+    }
+    Boat.state.screenX = 92
+    if (initW === 'storm') Weather.spawnBolt()
+  }
+  setTimeout(() => $('hint').classList.add('fade'), 6200)
+  window.ready = true
+  requestAnimationFrame(tick)
+}
+
+boot()
+})();</script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>沧溟寻仙 · 移动端切片</title>
+  <style>/*CSS*/</style>
+</head>
+<body>
+  <main id="stage">
+    <canvas id="view"></canvas>
+    <div class="letterbox top" aria-hidden="true"></div>
+    <div class="letterbox bottom" aria-hidden="true"></div>
+
+    <!-- 竖屏极简无边框海报抬头 -->
+    <header id="masthead">
+      <div class="mast-left">
+        <div id="seaTitle">东海 · 沧溟浅域</div>
+        <div id="weatherLine">沧海日出 · 05:45</div>
+        <div id="cameraTag">静默近景</div>
+      </div>
+      <div class="mast-right">
+        <div id="knotReadout">3.8 节</div>
+        <div id="distReadout">航程 0.0 里</div>
+      </div>
+    </header>
+
+    <!-- 奇观事件诗意题字 -->
+    <div id="eventBanner" aria-live="polite">
+      <div id="eventTitle"></div>
+      <div id="eventSub"></div>
+    </div>
+
+    <!-- 移动端竖屏紧凑双排控制区 -->
+    <nav id="dock" aria-label="天象与镜头控制">
+      <div class="dock-row" id="weatherBtns">
+        <button type="button" data-weather="sunrise">日出</button>
+        <button type="button" data-weather="sun">烈日</button>
+        <button type="button" data-weather="sunset">日落</button>
+        <button type="button" data-weather="night">星夜</button>
+        <button type="button" data-weather="mist">雨雾</button>
+        <button type="button" data-weather="storm">雷暴</button>
+      </div>
+      <div class="dock-row actions">
+        <button type="button" id="btnAuto" aria-pressed="true">巡航</button>
+        <button type="button" id="btnEvent">触发奇观</button>
+        <button type="button" id="btnCycle" aria-pressed="false">天象流转</button>
+        <button type="button" id="btnHide">净屏</button>
+      </div>
+    </nav>
+
+    <div id="hint">按住屏幕左右驾舟 · 空格抛锚 · 双击净屏</div>
+  </main>
+
+  <script type="x-shader/x-fragment" id="post-frag">/*FRAG*/</script>
+  <script>/*APP*/</script>
+</body>
+</html>
