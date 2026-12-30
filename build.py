@@ -38,6 +38,7 @@ def build() -> None:
     app = inject(app, "__TAOIST_NORMAL_URI__", png_uri(sprites / "taoist_normal.png"))
     app = inject(app, "__KUN_ANIM_URI__", png_uri(sprites / "uw_kun_anim.png"))
     app = inject(app, "__TURTLE_ANIM_URI__", png_uri(sprites / "uw_turtle_anim.png"))
+    app = inject(app, "__TENGSHE_ANIM_URI__", png_uri(sprites / "sky_tengshe_anim.png"))
 
     html = inject(html, "/*CSS*/", css)
     html = inject(html, "/*FRAG*/", frag)

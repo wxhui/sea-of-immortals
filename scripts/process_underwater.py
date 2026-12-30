@@ -113,6 +113,23 @@ def process() -> None:
     tur_sheet.save(tur_path)
     print(f"Saved {tur_path.name}: {tur_sheet.size}")
 
+    # 3. 云海腾蛇 3 帧纵向动画精灵表 (288x330, 每帧 288x110, 龙头对齐+保护金角金瞳)
+    ts_im = Image.open(ROOT / "assets/raw/sky_tengshe_gen/generated.jpg")
+    sw, sh = ts_im.size
+    ts_sheet = Image.new("RGBA", (288, 330), (0, 0, 0, 0))
+    ts_row = sh // 3
+    for i in range(3):
+        raw = cutout_magenta(ts_im.crop((0, i * ts_row, sw, (i + 1) * ts_row)))
+        sp = resize_clean(raw, 276, 106)
+        ox = 6
+        # 按第 1 帧(高翼)偏上、第 3 帧(下翼)偏下的特点微调垂直对齐，让龙头稳在一条水平线上
+        oy = i * 110 + (110 - sp.height) // 2 + (-4 if i == 0 else (5 if i == 2 else 0))
+        ts_sheet.paste(sp, (ox, max(i * 110, min((i + 1) * 110 - sp.height, oy))))
+    ts_sheet = quantize_sheet(ts_sheet, 24)
+    ts_path = OUT_DIR / "sky_tengshe_anim.png"
+    ts_sheet.save(ts_path)
+    print(f"Saved {ts_path.name}: {ts_sheet.size}")
+
 
 if __name__ == "__main__":
     process()

@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 2,
+  "provider": "gemini",
+  "kind": "image",
+  "route": "rest",
+  "apiBase": "https://generativelanguage.googleapis.com/v1beta",
+  "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent",
+  "requestedModel": "gemini-nano-banana-3",
+  "options": {
+    "model": "gemini-nano-banana-3",
+    "generationConfig": {
+      "responseModalities": [
+        "IMAGE"
+      ],
+      "imageConfig": {
+        "aspectRatio": "1:1",
+        "imageSize": "1K"
+      }
+    }
+  },
+  "promptSha256": "3b527dfa08fd534be0d9e33332eeda408244e2b04f2e97943833a8075a82a151",
+  "references": [],
+  "lastFrame": null,
+  "keyEnv": "GOOGLE_API_KEY or GEMINI_API_KEY",
+  "paidRequests": 1,
+  "automaticPostRetries": 0,
+  "outDir": "/Users/wangxiaohui/Documents/AI/project/little/sea-of-immortals/assets/raw/sky_tengshe_gen",
+  "execution": "execute",
+  "capability": {
+    "verifiedAt": "2026-12-15",
+    "docs": [
+      "https://ai.google.dev/gemini-api/docs/generate-content/image-generation"
+    ],
+    "async": false
+  },
+  "pricing": {
+    "unit": "output_image",
+    "quantity": 1,
+    "qualifiers": {
+      "resolution": "1K"
+    },
+    "inputs": null,
+    "note": "thinking and text tokens are not included; input image tokens are not included"
+  },
+  "fingerprint": "aec2e8d43079d7f66c927b623a073e80290d848cc7402a83c7842fb869746fbc",
+  "estimate": {
+    "usd": null,
+    "currency": "USD",
+    "basis": "unpriced: no verified price row for gemini/gemini-nano-banana-3 output_image(resolution=1K)",
+    "pricesVersion": "2026-10-06",
+    "items": []
+  },
+  "consent": {
+    "provider": "gemini",
+    "model": "gemini-nano-banana-3",
+    "calls": 1,
+    "estimateUsd": null,
+    "apiHost": "generativelanguage.googleapis.com"
+  },
+  "status": "done",
+  "clientRequestId": "01776c4be149444cbb7c59a0a6494ac7",
+  "receipt": {
+    "startedAt": "2026-12-30T15:23:59.074Z",
+    "submittedAt": "2026-12-30T15:23:59.076Z",
+    "completedAt": "2026-12-30T15:24:16.488Z",
+    "wallMs": 17414,
+    "providerMs": 17386,
+    "attempt": 1,
+    "purpose": "3-frame pixel mythical winged sky serpent Tengshe animation sheet",
+    "toolVersion": "generate_media/0.6.0",
+    "outcomeCode": "ok"
+  },
+  "ledger": {
+    "projectDir": "/Users/wangxiaohui/Documents/AI/project/little/sea-of-immortals",
+    "reservationId": "8589f7c786f149e1bc6a3b3629f86f91",
+    "status": "done"
+  },
+  "artifact": {
+    "path": "generated.jpg",
+    "bytes": 593515,
+    "sha256": "2dab7d2a94c5f8e046155732129cad763a2aab5225df0504923fdb9fd5f89d4e",
+    "size": [
+      1024,
+      1024
+    ],
+    "format": "JPEG",
+    "hasAlphaChannel": false
+  },
+  "returnedModel": "gemini-nano-banana-3",
+  "providerUsage": {
+    "input_tokens": 400,
+    "output_tokens": 1120,
+    "thought_tokens": 2168,
+    "total_tokens": 3688
+  }
+}
