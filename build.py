@@ -21,9 +21,7 @@ def build() -> None:
     html = (src / "page.html").read_text(encoding="utf-8")
     css = (src / "styles.css").read_text(encoding="utf-8").strip()
     frag = (src / "shaders/storm.frag").read_text(encoding="utf-8").strip()
-    tengshe = (src / "shaders/tengshe.glsl").read_text(encoding="utf-8").strip()
     underwater = (src / "shaders/underwater.glsl").read_text(encoding="utf-8").strip()
-    frag = inject(frag, "//__TENGSHE__", tengshe)
     frag = inject(frag, "//__UNDERWATER__", underwater)
     upfrag = (src / "shaders/upscale.frag").read_text(encoding="utf-8").strip()
 
@@ -40,6 +38,7 @@ def build() -> None:
     app = inject(app, "__TAOIST_NORMAL_URI__", png_uri(sprites / "taoist_normal.png"))
     app = inject(app, "__KUN_ANIM_URI__", png_uri(sprites / "uw_kun_anim.png"))
     app = inject(app, "__TURTLE_ANIM_URI__", png_uri(sprites / "uw_turtle_anim.png"))
+    app = inject(app, "__TENGSHE_ANIM_URI__", png_uri(sprites / "sky_tengshe_anim.png"))
 
     html = inject(html, "/*CSS*/", css)
     html = inject(html, "/*FRAG*/", frag)

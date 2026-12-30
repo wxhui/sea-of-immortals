@@ -9,6 +9,7 @@ uniform sampler2D uTaoistAlb;  // 128x32 独立道士四态精灵 (0立 1坐 2�
 uniform sampler2D uTaoistNrm;  // 128x32 道士法线
 uniform sampler2D uKunAnim;    // 288x300 百丈巨鲲 3 帧纵向动画精灵表
 uniform sampler2D uTurtleAnim; // 168x32 灵巧玄龟 3 帧横向动画精灵表
+uniform sampler2D uTengsheAnim;// 288x330 云海腾蛇 3 帧纵向动画精灵表
 
 uniform vec2 uRes;
 uniform vec2 uLogical;
@@ -570,9 +571,18 @@ vec2 computeWaveSlope(vec2 seaPos, float t, float amp) {
   return s * (0.45 + 0.55 * amp);
 }
 
-//__TENGSHE__
+// 100% 刚性 3 帧往复循环采样百丈云海腾蛇 (288x330, 每帧 288x110) — 0 扭曲！
+vec4 sampleTengsheAnim(vec2 ip, vec2 centerPos) {
+  vec2 d = ip - floor(centerPos);
+  if (abs(d.x) >= 144.0 || abs(d.y) >= 55.0) return vec4(0.0);
+  vec2 local = d + vec2(144.0, 55.0);
+  int step4 = int(mod(floor(uTime * 2.1), 4.0));
+  int frame = (step4 == 3) ? 1 : step4;
+  vec2 uv = vec2((floor(local.x) + 0.5) / 288.0, (float(frame) * 110.0 + floor(local.y) + 0.5) / 330.0);
+  return texture(uTengsheAnim, uv);
+}
 
-// 渲染限色像素天空（远云 → 60fps 骨骼链无黑边云海腾蛇穿云盘旋 → 近云遮挡 → 掠月飞鸟！）
+// 渲染限色像素天空（远云 → 苍穹百丈云海腾蛇穿云遨游 → 近云遮挡 → 掠月飞鸟！）
 vec3 evalSky(vec2 suv, vec2 pix, float horizonN) {
   vec2 ip = floor(pix);
   float yt = sat(pix.y / max(1.0, uHorizonPx));
@@ -597,10 +607,29 @@ vec3 evalSky(vec2 suv, vec2 pix, float horizonN) {
     bg = mix(bg, c1Col + vec3(0.14, 0.22, 0.34) * uFlash, 0.42);
   }
 
-  // === 天空巨物：60fps 骨骼链无黑边云海腾蛇（自由俯冲盘旋、穿云破雾、零贴纸感！）===
-  vec4 tsCol = evalProceduralTengshe(ip, uHorizonPx);
-  if (tsCol.a > 0.01) {
-    bg = mix(bg, tsCol.rgb, tsCol.a);
+  // === 天空巨物：苍穹云海腾蛇（大弧度 S 形翻涌遨游 + 振翅节拍推进 + 强空气透视距离感！）===
+  if (pix.y < uHorizonPx - 6.0 && uHorizonPx > 72.0) {
+    float tsPeriod = 34.0;
+    float tst = mod(uTime + 11.0, tsPeriod) / tsPeriod;
+    // 振翅拍云节拍变速：振翅推进略快、滑翔略缓，充满鲜活遨游感！
+    float tsProg = tst + sin(uTime * 3.3) * 0.0045 + sin(tst * 12.566) * 0.018;
+    float tx = mix(uLogical.x + 170.0, -170.0, tsProg);
+    // 高空大弧度俯冲—拔升翻涌遨游曲线（绝非呆板直线！）
+    float ty = uHorizonPx * 0.34 + sin(tsProg * 6.283 + 0.4) * (uHorizonPx * 0.16)
+             + cos(uTime * 1.05) * 4.0;
+    vec4 tsPx = sampleTengsheAnim(ip, vec2(tx, ty));
+    if (tsPx.a > 0.5) {
+      // 保留淡金竖瞳与金角微光，其余苍鳞融入天空空气透视（随高度与曲线远近呼吸！）
+      bool isGoldEye = (tsPx.r > 0.62 && tsPx.g > 0.50 && tsPx.b < 0.42);
+      float airFog = 0.42 + 0.14 * sin(tsProg * 6.283);
+      vec3 skyTint = mix(uSkyMid, uSkyLow, sat(ip.y / max(1.0, uHorizonPx)));
+      vec3 tsCol = tsPx.rgb * mix(0.68, 1.05, 0.35 + 0.65 * uSunGlow);
+      // 日出/日落时腾蛇边缘沾染一丝暖霞，星夜融入幽蓝夜空
+      tsCol = mix(tsCol, skyTint * 1.08, isGoldEye ? 0.10 : airFog);
+      if (isGoldEye) tsCol += vec3(0.45, 0.32, 0.08) * (0.65 + 0.35 * uEnvA.x);
+      tsCol += vec3(0.24, 0.34, 0.52) * uFlash;
+      bg = tsCol;
+    }
   }
 
   // 近层低空轻盈云缕（画在腾蛇前方！腾蛇穿云破雾若隐若现，距离感与压迫感直接拉满！）
