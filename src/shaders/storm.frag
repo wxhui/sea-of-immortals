@@ -140,14 +140,14 @@ vec3 applySurfaceLighting(vec3 alb, vec3 nrm, vec2 p, vec2 buv, vec2 fireP, floa
     }
   }
 
-  // 2. 夜间船首孤灯 4 档 Bayer 抖动阶梯衰减（既有像素分档质感，又无生硬圆弧切边）
+  // 2. 夜间船首孤灯 5 档干净阶梯衰减（无远处点状噪点，自然融入夜影）
   float lamp = uEnvA.x;
   if (lamp > 0.01) {
     vec2 dFire = fireP - p;
     float distFire = length(dFire);
-    float rawAtt = 1.0 / (1.0 + pow(distFire / 27.0, 1.95));
-    float fireTier = ditherStep(rawAtt, 4.0, p);
-    float ndlFire = step(0.12, dot(nrm, normalize(vec3(dFire, 18.0)))) * 0.50 + 0.50;
+    float rawAtt = 1.0 / (1.0 + pow(distFire / 26.0, 2.05));
+    float fireTier = rawAtt < 0.12 ? 0.0 : floor(rawAtt * 5.0 + 0.5) / 5.0;
+    float ndlFire = step(0.12, dot(nrm, normalize(vec3(dFire, 18.0)))) * 0.45 + 0.55;
     light += vec3(2.25, 1.12, 0.36) * fireTier * ndlFire * flicker * lamp;
   }
 
