@@ -72,7 +72,7 @@ function setTheme(key, instant) {
   app.arcPhase = p.arcPhase
   if (instant) {
     app.theme = Themes.clone(key)
-    const horizonN = app.landscape ? 0.74 : 0.72
+    const horizonN = app.landscape ? 0.72 : 0.70
     app.theme.sunPos = Themes.sunArcPos(app.arcPhase, horizonN)
   }
   syncWeatherButtons(key)
@@ -200,7 +200,7 @@ function tick(ms) {
   if (Math.abs(app.vx) > 2.2) app.facing = app.vx < 0 ? 1 : -1
   app.worldX += app.vx * dt
 
-  const horizonN = app.landscape ? 0.74 : 0.72
+  const horizonN = app.landscape ? 0.72 : 0.70
   const blendRate = 1 - Math.exp(-dt * 2.4)
 
   // 太阳 / 明月从右向左缓慢弧线运行（日出 → 烈日 → 日落自然无缝衔接；星夜明月亦自右缓移）
@@ -273,7 +273,8 @@ function tick(ms) {
   const boatW = BOAT_ART_W
   const boatH = boatW * BOAT_ASPECT
   const boatX = Math.round(logW * (app.landscape ? (0.40 + app.cinematic * 0.03) : (0.46 - app.cinematic * 0.03)))
-  const boatY = Math.round(horizonPx - boatH * 0.5 + 4 + Math.round(app.bobY))
+  // 船真正坐进海面中景（吃水线位于远海平线下方 10px），背后透出远海波光，船底被起伏前景浪脊托起
+  const boatY = Math.round(horizonPx + 10 - boatH * 0.5 + 3 + Math.round(app.bobY))
 
   StormGL.render({
     logW,
