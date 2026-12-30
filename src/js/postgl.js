@@ -83,6 +83,7 @@ const PostGL = (() => {
     gl.uniform1f(U.uTime, p.time)
     gl.uniform1f(U.uWorldX, p.worldX)
     gl.uniform1f(U.uHorizon, p.horizon)
+    gl.uniform1f(U.uBoatLine, p.boatLine)
     gl.uniform1f(U.uWaveAmp, p.waveAmp)
     gl.uniform1f(U.uRays, p.rays)
     gl.uniform1f(U.uBloom, p.bloom)

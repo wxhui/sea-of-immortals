@@ -1,0 +1,135 @@
+// WebGL 2 电影引擎渲染器：加载古舟 3 通道 + 独立四态道士 2 通道贴图并驱动统一着色器
+const StormGL = (() => {
+  const cv = document.getElementById('view')
+  const gl = cv.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true })
+  const U = {}
+
+  function compile(type, src) {
+    const s = gl.createShader(type)
+    gl.shaderSource(s, src)
+    gl.compileShader(s)
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s))
+    return s
+  }
+
+  function loadImg(uri) {
+    return new Promise((resolve, reject) => {
+      const im = new Image()
+      im.onload = () => resolve(im)
+      im.onerror = reject
+      im.src = uri
+    })
+  }
+
+  function bindTex(unit, img, filter) {
+    gl.activeTexture(gl.TEXTURE0 + unit)
+    const tex = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, tex)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter)
+    return tex
+  }
+
+  async function init() {
+    if (!gl) throw new Error('浏览器不支持 WebGL 2')
+    const pg = gl.createProgram()
+    gl.attachShader(
+      pg,
+      compile(
+        gl.VERTEX_SHADER,
+        '#version 300 es\nvoid main(){gl_Position=vec4(vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.,0.,1.);}',
+      ),
+    )
+    gl.attachShader(pg, compile(gl.FRAGMENT_SHADER, document.getElementById('storm-frag').textContent.trim()))
+    gl.linkProgram(pg)
+    if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pg))
+    gl.useProgram(pg)
+
+    const n = gl.getProgramParameter(pg, gl.ACTIVE_UNIFORMS)
+    for (let i = 0; i < n; i++) {
+      const name = gl.getActiveUniform(pg, i).name
+      U[name] = gl.getUniformLocation(pg, name)
+    }
+
+    const [albedo, normal, emissive, tAlb, tNrm] = await Promise.all([
+      loadImg('__BOAT_ALBEDO_URI__'),
+      loadImg('__BOAT_NORMAL_URI__'),
+      loadImg('__BOAT_EMISSIVE_URI__'),
+      loadImg('__TAOIST_ALBEDO_URI__'),
+      loadImg('__TAOIST_NORMAL_URI__'),
+    ])
+    bindTex(0, albedo, gl.NEAREST)
+    bindTex(1, normal, gl.NEAREST)
+    bindTex(2, emissive, gl.NEAREST)
+    bindTex(3, tAlb, gl.NEAREST)
+    bindTex(4, tNrm, gl.NEAREST)
+    gl.uniform1i(U.uAlbedo, 0)
+    gl.uniform1i(U.uNormal, 1)
+    gl.uniform1i(U.uEmissive, 2)
+    gl.uniform1i(U.uTaoistAlb, 3)
+    gl.uniform1i(U.uTaoistNrm, 4)
+  }
+
+  function resize() {
+    const stage = document.getElementById('stage')
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const w = Math.max(2, Math.round(stage.clientWidth * dpr))
+    const h = Math.max(2, Math.round(stage.clientHeight * dpr))
+    if (cv.width !== w || cv.height !== h) {
+      cv.width = w
+      cv.height = h
+      gl.viewport(0, 0, w, h)
+    }
+  }
+
+  function aspect() {
+    return cv.width / Math.max(1, cv.height)
+  }
+
+  function v3(name, arr) {
+    if (U[name]) gl.uniform3f(U[name], arr[0], arr[1], arr[2])
+  }
+
+  function render(p) {
+    gl.uniform2f(U.uRes, cv.width, cv.height)
+    gl.uniform2f(U.uLogical, p.logW, p.logH)
+    gl.uniform4f(U.uBoatRect, p.boatX, p.boatY, p.boatW, p.boatH)
+    gl.uniform1f(U.uBoatPitch, p.boatPitch)
+    gl.uniform1f(U.uBoatFlip, p.boatFlip)
+    gl.uniform1f(U.uHorizonPx, p.horizonPx)
+    gl.uniform1f(U.uWorldX, p.worldX)
+    gl.uniform1f(U.uTime, p.time)
+    gl.uniform1f(U.uFlash, p.flash)
+    gl.uniform1f(U.uBoltArc, p.boltArc || 0)
+    gl.uniform1f(U.uBoltX, p.boltX)
+    gl.uniform1f(U.uBoltSeed, p.boltSeed || 1.7)
+    gl.uniform1f(U.uCinematic, p.cinematic)
+    gl.uniform1f(U.uWind, p.wind)
+    gl.uniform1f(U.uPose, p.pose)
+
+    const th = p.theme
+    v3('uSkyTop', th.skyTop)
+    v3('uSkyMid', th.skyMid)
+    v3('uSkyLow', th.skyLow)
+    v3('uCloudHi', th.cloudHi)
+    v3('uCloudLo', th.cloudLo)
+    v3('uMistCol', th.mistCol)
+    v3('uWaterFar', th.waterFar)
+    v3('uWaterNear', th.waterNear)
+    v3('uCrestCol', th.crestCol)
+    v3('uAmbCol', th.ambCol)
+    v3('uRimCol', th.rimCol)
+    v3('uSunCol', th.sunCol)
+    gl.uniform4f(U.uSunCfg, th.sunPos[0], th.sunPos[1], th.sunSize, th.isMoon)
+    gl.uniform4f(U.uEnvA, th.lamp, th.farDark, th.rain, th.mist)
+    gl.uniform4f(U.uEnvB, th.stars, th.storm, th.waveAmp, th.vig)
+    gl.uniform1f(U.uSunGlow, th.sunGlow || 0)
+
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+  }
+
+  return { init, resize, render, aspect }
+})()

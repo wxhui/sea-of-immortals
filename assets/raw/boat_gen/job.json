@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 2,
+  "provider": "gemini",
+  "kind": "image",
+  "route": "rest",
+  "apiBase": "https://generativelanguage.googleapis.com/v1beta",
+  "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent",
+  "requestedModel": "gemini-nano-banana-3",
+  "options": {
+    "model": "gemini-nano-banana-3",
+    "generationConfig": {
+      "responseModalities": [
+        "IMAGE"
+      ],
+      "imageConfig": {
+        "aspectRatio": "16:9",
+        "imageSize": "2K"
+      }
+    }
+  },
+  "promptSha256": "dc6f06bbf1afb8dc8603f5f09c9041f3df793f47bbe9174f2231657fe582ab75",
+  "references": [
+    {
+      "path": "/Users/wangxiaohui/.gemini/antigravity/brain/b0993f26-385a-4884-83f5-b778a7e64038/.user_uploaded/media_1798557482545_977a95f5.jpg",
+      "sha256": "00d1e58e8cf1083cf821cbd35cffb6ec29fd193d7479122fc05eb8039f6af679",
+      "size": [
+        1920,
+        1080
+      ],
+      "mime": "image/jpeg",
+      "bytes": 112335
+    }
+  ],
+  "lastFrame": null,
+  "keyEnv": "GOOGLE_API_KEY or GEMINI_API_KEY",
+  "paidRequests": 1,
+  "automaticPostRetries": 0,
+  "outDir": "/Users/wangxiaohui/Documents/AI/project/little/sea-of-immortals/assets/raw/boat_gen",
+  "execution": "execute",
+  "capability": {
+    "verifiedAt": "2026-12-15",
+    "docs": [
+      "https://ai.google.dev/gemini-api/docs/generate-content/image-generation"
+    ],
+    "async": false
+  },
+  "pricing": {
+    "unit": "output_image",
+    "quantity": 1,
+    "qualifiers": {
+      "resolution": "2K"
+    },
+    "inputs": null,
+    "note": "thinking and text tokens are not included; input image tokens are not included"
+  },
+  "fingerprint": "ee862761c5b241d80c834d58fd3c21737fae30f8bd73ccc961e43ba66521286f",
+  "estimate": {
+    "usd": null,
+    "currency": "USD",
+    "basis": "unpriced: no verified price row for gemini/gemini-nano-banana-3 output_image(resolution=2K)",
+    "pricesVersion": "2026-10-06",
+    "items": []
+  },
+  "consent": {
+    "provider": "gemini",
+    "model": "gemini-nano-banana-3",
+    "calls": 1,
+    "estimateUsd": null,
+    "apiHost": "generativelanguage.googleapis.com"
+  },
+  "status": "done",
+  "clientRequestId": "979a9c2ea4b24c51b5530eb6fb608a0c",
+  "receipt": {
+    "startedAt": "2026-12-29T15:28:02.982Z",
+    "submittedAt": "2026-12-29T15:28:02.985Z",
+    "completedAt": "2026-12-29T15:28:15.096Z",
+    "wallMs": 12114,
+    "providerMs": 12092,
+    "attempt": 1,
+    "purpose": "古风单桅寻仙小渔舟像素主精灵",
+    "toolVersion": "generate_media/0.6.0",
+    "outcomeCode": "ok"
+  },
+  "ledger": {
+    "projectDir": "/Users/wangxiaohui/Documents/AI/project/little",
+    "reservationId": "ed1a7c634a36440e87e038063c53863d",
+    "status": "done"
+  },
+  "artifact": {
+    "path": "generated.jpg",
+    "bytes": 1564171,
+    "sha256": "b500f24b5068fa2c62ba71524d0320be80badbb99dd8bd94e297f348ad1d821e",
+    "size": [
+      2720,
+      1530
+    ],
+    "format": "JPEG",
+    "hasAlphaChannel": false
+  },
+  "returnedModel": "gemini-nano-banana-3",
+  "providerUsage": {
+    "input_tokens": 1712,
+    "output_tokens": 1680,
+    "thought_tokens": 679,
+    "total_tokens": 4071
+  }
+}

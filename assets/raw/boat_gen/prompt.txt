@@ -1,0 +1,17 @@
+Create a masterpiece indie game pixel art sprite of a weathered ancient Chinese single-mast wooden xianxia fishing boat (junk) seen from a strict 100% flat orthogonal side view facing left, isolated centered on a 100% solid flat pure magenta background (#FF00FF).
+
+Use the attached reference image ONLY for its pixel art craftsmanship, crisp pixel cluster density, weathered gritty maritime patina, fine silhouette rigging, and dark atmospheric detailing—do NOT copy the modern steel trawler, the dark sky, the rain, the water, or the glow halos.
+
+Subject design (ancient Chinese lone-voyage xianxia single-mast wooden boat, facing left):
+- Hull: dark weathered wooden hull with distinct horizontal plank seams, subtle rusted iron rivets and dark red painted lower stripe, hanging dark rope fenders along the bow side, small curved wooden rudder at the stern, slightly upturned ancient Chinese wooden prow.
+- Cabin: small low arched woven-bamboo and weathered timber cabin aft-of-center with tiny dark wooden lattice windows (warm amber dimly visible inside the window panes), stacked wicker basket, coiled rope, and hanging fishing net texture.
+- Mast & Sail: a single weathered bamboo-and-timber mast with fine thin pixel rigging ropes, pulley blocks, and a weathered patched cream-grey traditional Chinese junk sail with horizontal bamboo battens (slightly furled or gently billowed, textured with creases, patches, and aged patina, NOT flat white).
+- Bow Details: thin curved wooden davit arm extending slightly over the bow holding a hanging iron brazier/fire lantern (warm orange flame core contained tightly inside the lantern frame, NO halo bleeding onto the magenta background).
+- Character: a solitary Chinese Taoist sword-cultivator standing near the bow beside the fire lantern, wearing a wide woven bamboo conical hat (douli) and weathered dark slate-blue cloak with a traditional jian sword slung diagonally across the back, crisp readable pixel silhouette.
+- Stern Details: a short dark wooden pole at the stern with a tiny dark crimson paper lantern, and a thin sagging pixel rope strung from the stern pole to the mast with two tiny weathered hanging lamps.
+
+Strict technical requirements:
+- Crisp, authentic low-resolution pixel art clusters (around 180-220 logical pixels wide, upscaled cleanly with nearest-neighbor crisp edges, ZERO painterly blur, ZERO smooth anti-aliasing gradients against the backdrop).
+- 100% solid uniform pure magenta (#FF00FF) background everywhere outside the boat silhouette.
+- NO water, NO waves, NO reflections, NO ground shadow, NO sky, NO fog, NO light rays, NO bloom halos, NO text, NO borders.
+- Neutral, well-defined even lighting on the sprite so a 2D game engine can dynamically relight it in real time.

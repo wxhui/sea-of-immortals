@@ -1,108 +1,129 @@
-// 主循环、静默近景 ↔ 事件电影宽广留白双态运镜、天象流转与奇观触发控制
+// 沧溟寻仙 V2 主控：日月自右向左流转、动态风力与阵风、独立四态道士、双闪分形雷霆、竖横屏切换
 const $ = (id) => document.getElementById(id)
-
-const EVENTS = [
-  { type: 'kun', title: '沧 溟 现 鲲', sub: '远海暗涌翻腾 · 巨兽灵目缓缓苏醒', dur: 11.5 },
-  { type: 'penglai', title: '蓬 莱 海 市', sub: '云霭开处见三峰浮空 · 仙阁明灯遥相呼应', dur: 11.5 },
-  { type: 'dragon', title: '雷 海 浮 蛟', sub: '长风裂云 · 沧蛟盘旋于天际雷隙之间', dur: 11.5 },
-]
-
-const SEA_ZONES = ['东海 · 沧溟浅域', '蓬莱外海 · 灵雾带', '扶桑远洋 · 归墟边缘', '玄溟深渊 · 暗潮界']
-
 const stageEl = $('stage')
+const BOAT_ASPECT = 201 / 300
+const keys = Object.create(null)
+const POSE_NAMES = ['站立观海', '盘坐吐纳', '倚舷小憩', '孤舟垂钓']
+const POSE_MAP = { stand: 0, sit: 1, lie: 2, fish: 3 }
+const DAY_KEYS = new Set(['sunrise', 'sun', 'sunset'])
 
 const app = {
-  t: 1.5,
-  targetWeather: 'sunrise',
-  pal: Palettes.cloneState('sunrise'),
-  autoCycle: false,
-  cycleTimer: 0,
-  clean: false,
-  // 静默近景 (0: zoom 1.24 精致细颗粒) ↔ 事件电影宽广留白 (1: zoom 1.0 高耸竖屏全景)
+  t: 1.8,
+  worldX: 0,
+  vx: 14,
+  facing: -1, // -1: 船首朝右(默认), 1: 船首朝左
+  autoCruise: true,
+  anchored: false,
+  touchSteer: 0,
+  landscape: false,
+  cinematicTarget: 0,
   cinematic: 0,
-  camX: 0.49,
-  camY: 0.56,
-  zoom: 1.24,
-  event: null,
-  eventCursor: 0,
-  nextAutoEventDist: 380,
+  clean: false,
+  targetTheme: 'storm',
+  theme: Themes.clone('storm'),
+  arcPhase: 0.30, // 0 右侧海面初升 -> 0.5 中天 -> 1.0 左侧海面西沉
+  freezeCycle: false,
+  pose: 0, // 0立 1坐 2卧 3钓
+  wind: 0.9,
+  flash: 0,
+  boltArc: 0,
+  boltAge: 99,
+  boltX: 0.72,
+  boltSeed: 2.3,
+  thunderTimer: 4.8,
+  pitch: 0,
+  bobY: 0,
 }
 
-function triggerEvent(forceIdx) {
-  const idx = typeof forceIdx === 'number' ? forceIdx % EVENTS.length : app.eventCursor++ % EVENTS.length
-  const def = EVENTS[idx]
-  app.event = {
-    type: def.type,
-    title: def.title,
-    sub: def.sub,
-    timer: 0,
-    dur: def.dur,
-    alpha: 0,
-    progress: 0,
+function triggerBolt() {
+  app.boltAge = 0
+  app.boltX = 0.18 + Math.random() * 0.64
+  app.boltSeed = 1.0 + Math.random() * 95.0
+}
+
+// 电影级双闪雷电包络：主雷劈落 → 短暂回落 → 二次复闪 → 绵长云海余晖（总照亮时长 ~1.55s）
+function evalLightning(age) {
+  if (age < 0 || age > 1.65) return { flash: 0, arc: 0 }
+  const strike1 = Math.exp(-Math.pow((age - 0.06) / 0.14, 2))
+  const strike2 = 0.92 * Math.exp(-Math.pow((age - 0.38) / 0.17, 2))
+  const afterglow = 0.62 * Math.exp(-Math.max(0, age - 0.34) * 1.65) * Math.min(1, age / 0.07)
+  const flash = Math.min(1, Math.max(strike1, strike2, afterglow))
+  const arc = Math.min(1, Math.max(strike1, strike2 * 0.88)) * (age < 0.72 ? 1 : 0)
+  return { flash, arc }
+}
+
+function syncWeatherButtons(activeKey) {
+  document.querySelectorAll('#weatherDock button').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.w === activeKey)
+  })
+  const p = Themes.PRESETS[activeKey]
+  if (p) {
+    $('seaTitle').textContent = p.title
+    stageEl.classList.toggle('day-ui', !!p.dayUI)
   }
-  $('eventTitle').textContent = def.title
-  $('eventSub').textContent = def.sub
-  stageEl.classList.add('cinematic')
-  if (def.type === 'dragon' && app.pal.storm > 0.4) Weather.spawnBolt()
+  $('btnBolt').style.display = activeKey === 'storm' ? '' : 'none'
 }
 
-function endEvent() {
-  app.event = null
-  stageEl.classList.remove('cinematic')
+function setTheme(key, instant) {
+  const p = Themes.PRESETS[key]
+  if (!p) return
+  app.targetTheme = key
+  app.arcPhase = p.arcPhase
+  if (instant) {
+    app.theme = Themes.clone(key)
+    const horizonN = app.landscape ? 0.82 : 0.795
+    app.theme.sunPos = Themes.sunArcPos(app.arcPhase, horizonN)
+  }
+  syncWeatherButtons(key)
+  if (key !== 'storm' && !app.freezeBolt) {
+    app.boltAge = 99
+    app.flash = 0
+    app.boltArc = 0
+  }
 }
 
-function setWeather(key) {
-  if (!Palettes.PRESETS[key]) return
-  app.targetWeather = key
-  document.querySelectorAll('#weatherBtns button').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.weather === key)
+function setPose(idx) {
+  app.pose = ((idx % 4) + 4) % 4
+  document.querySelectorAll('#dock button[data-p]').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.p) === app.pose)
   })
 }
 
-function updateUI() {
-  const p = app.pal
-  const hi = p.c[5]
-  document.documentElement.style.setProperty('--ink', `rgb(${hi[0] | 0},${hi[1] | 0},${hi[2] | 0})`)
-  document.documentElement.style.setProperty(
-    '--ink-soft',
-    `rgba(${hi[0] | 0},${hi[1] | 0},${hi[2] | 0},0.74)`,
-  )
-  const zoneIdx = Math.abs(Math.floor(Boat.state.worldX / 480)) % SEA_ZONES.length
-  $('seaTitle').textContent = SEA_ZONES[zoneIdx]
-  $('weatherLine').textContent = `${p.name} · ${p.clock}`
-  $('cameraTag').textContent = app.event ? '奇观远景 · 宽广留白' : '静默航行 · 精致近景'
+function applyOrientation(landscape, instant) {
+  app.landscape = !!landscape
+  if (instant) stageEl.style.transition = 'none'
+  stageEl.classList.toggle('landscape', app.landscape)
+  $('btnOrient').textContent = app.landscape ? '竖屏' : '横屏'
+  StormGL.resize()
+  if (instant) {
+    void stageEl.offsetWidth
+    stageEl.style.transition = ''
+  } else {
+    setTimeout(StormGL.resize, 380)
+  }
+}
 
-  const knots = (Math.abs(Boat.state.vx) * 0.24).toFixed(1)
-  const li = (Math.abs(Boat.state.worldX) / 42).toFixed(1)
-  $('knotReadout').textContent = Boat.state.anchored ? '已抛锚' : `${knots} 节`
-  $('distReadout').textContent = `航程 ${li} 里`
+function toggleCinematic() {
+  app.cinematicTarget = app.cinematicTarget > 0.5 ? 0 : 1
+  stageEl.classList.toggle('cinematic', app.cinematicTarget > 0.5)
+  $('btnView').classList.toggle('active', app.cinematicTarget > 0.5)
 }
 
 function bindUI() {
-  document.querySelectorAll('#weatherBtns button').forEach((btn) => {
-    btn.onclick = () => {
-      app.autoCycle = false
-      $('btnCycle').setAttribute('aria-pressed', 'false')
-      setWeather(btn.dataset.weather)
-    }
+  document.querySelectorAll('#weatherDock button').forEach((btn) => {
+    btn.onclick = () => setTheme(btn.dataset.w, false)
   })
-
+  document.querySelectorAll('#dock button[data-p]').forEach((btn) => {
+    btn.onclick = () => setPose(Number(btn.dataset.p))
+  })
   $('btnAuto').onclick = () => {
-    Boat.state.autoCruise = !Boat.state.autoCruise
-    if (Boat.state.autoCruise) Boat.state.anchored = false
-    $('btnAuto').setAttribute('aria-pressed', String(Boat.state.autoCruise))
+    app.autoCruise = !app.autoCruise
+    if (app.autoCruise) app.anchored = false
+    $('btnAuto').classList.toggle('active', app.autoCruise)
   }
-
-  $('btnEvent').onclick = () => {
-    if (app.event) endEvent()
-    else triggerEvent()
-  }
-
-  $('btnCycle').onclick = () => {
-    app.autoCycle = !app.autoCycle
-    app.cycleTimer = 0
-    $('btnCycle').setAttribute('aria-pressed', String(app.autoCycle))
-  }
+  $('btnBolt').onclick = triggerBolt
+  $('btnView').onclick = toggleCinematic
+  $('btnOrient').onclick = () => applyOrientation(!app.landscape, false)
 
   const toggleClean = () => {
     app.clean = !app.clean
@@ -110,49 +131,53 @@ function bindUI() {
   }
   $('btnHide').onclick = toggleClean
 
-  // 移动端原生触控：按住画布左侧左航、按住右侧右航；双击切换净屏
   const view = $('view')
   let lastTap = 0
   view.addEventListener('pointerdown', (e) => {
-    const rect = view.getBoundingClientRect()
-    const relX = (e.clientX - rect.left) / rect.width
-    Boat.setTouchSteer(relX < 0.5 ? -1 : 1)
-    $('btnAuto').setAttribute('aria-pressed', 'false')
-    $('hint').classList.add('fade')
+    const r = view.getBoundingClientRect()
+    app.touchSteer = (e.clientX - r.left) / r.width < 0.5 ? -1 : 1
+    app.autoCruise = false
+    app.anchored = false
+    $('btnAuto').classList.remove('active')
   })
-  const stopTouch = () => Boat.setTouchSteer(0)
+  const stop = () => (app.touchSteer = 0)
   view.addEventListener('pointerup', () => {
-    stopTouch()
+    stop()
     const now = performance.now()
     if (now - lastTap < 300) {
       toggleClean()
       lastTap = 0
     } else lastTap = now
   })
-  view.addEventListener('pointercancel', stopTouch)
-  view.addEventListener('pointerleave', stopTouch)
+  view.addEventListener('pointercancel', stop)
+  view.addEventListener('pointerleave', stop)
 
   window.addEventListener('keydown', (e) => {
+    keys[e.code] = true
     if (e.code === 'KeyH') toggleClean()
-    if (e.code === 'KeyE') {
-      if (app.event) endEvent()
-      else triggerEvent()
+    if (e.code === 'KeyR') applyOrientation(!app.landscape, false)
+    if (e.code === 'KeyE') toggleCinematic()
+    if (e.code === 'KeyT') triggerBolt()
+    if (e.code === 'KeyQ') setPose(app.pose + 1)
+    if (e.code.startsWith('Digit')) {
+      const idx = Number(e.code.slice(5)) - 1
+      if (idx >= 0 && idx < Themes.ORDER.length) setTheme(Themes.ORDER[idx], false)
     }
     if (e.code === 'Space') {
       e.preventDefault()
-      Boat.state.anchored = !Boat.state.anchored
-      if (Boat.state.anchored) {
-        Boat.state.autoCruise = false
-        $('btnAuto').setAttribute('aria-pressed', 'false')
+      app.anchored = !app.anchored
+      if (app.anchored) {
+        app.autoCruise = false
+        $('btnAuto').classList.remove('active')
       }
     }
-    Boat.setKey(e.code, true)
     if (['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
-      $('btnAuto').setAttribute('aria-pressed', 'false')
-      $('hint').classList.add('fade')
+      app.autoCruise = false
+      app.anchored = false
+      $('btnAuto').classList.remove('active')
     }
   })
-  window.addEventListener('keyup', (e) => Boat.setKey(e.code, false))
+  window.addEventListener('keyup', (e) => (keys[e.code] = false))
 }
 
 let lastMs = 0
@@ -161,109 +186,154 @@ function tick(ms) {
   lastMs = ms
   app.t += dt
 
-  // 天象自动流转（可选）
-  if (app.autoCycle) {
-    app.cycleTimer += dt
-    if (app.cycleTimer > 9.5) {
-      app.cycleTimer = 0
-      const idx = (Palettes.ORDER.indexOf(app.targetWeather) + 1) % Palettes.ORDER.length
-      setWeather(Palettes.ORDER[idx])
+  // 航行推进与惯性
+  let steer = app.touchSteer
+  if (keys.KeyA || keys.ArrowLeft) steer -= 1
+  if (keys.KeyD || keys.ArrowRight) steer += 1
+  steer = Math.max(-1, Math.min(1, steer))
+  if (app.anchored) steer = 0
+  else if (steer === 0 && app.autoCruise) steer = -0.46 * app.facing
+
+  const targetVx = app.anchored ? 0 : steer * 34
+  app.vx += (targetVx - app.vx) * (1 - Math.exp(-dt * 2.2))
+  if (Math.abs(app.vx) > 2.2) app.facing = app.vx < 0 ? 1 : -1
+  app.worldX += app.vx * dt
+
+  const horizonN = app.landscape ? 0.82 : 0.795
+  const blendRate = 1 - Math.exp(-dt * 2.4)
+
+  // 太阳 / 明月从右向左缓慢弧线运行（日出 → 烈日 → 日落自然无缝衔接；星夜明月亦自右缓移）
+  if (DAY_KEYS.has(app.targetTheme)) {
+    if (!app.freezeCycle) {
+      app.arcPhase += dt * 0.0085 // 肉眼可见缓缓从右升起、中天高照、向左沉海
+      if (app.arcPhase > 0.985) {
+        // 日落西沉后自然入夜，点亮船首孤灯！
+        setTheme('night', false)
+        app.arcPhase = 0.08
+      }
+    }
+    const daySample = Themes.sampleDayCycle(app.arcPhase)
+    Themes.blendToObj(app.theme, daySample, blendRate)
+    if (daySample.key !== app.targetTheme) {
+      app.targetTheme = daySample.key
+      syncWeatherButtons(daySample.key)
+    }
+  } else {
+    if (!app.freezeCycle && app.targetTheme === 'night') {
+      app.arcPhase += dt * 0.0055
+      if (app.arcPhase > 0.96) {
+        // 月落东方破晓，自动熄灭船首灯！
+        setTheme('sunrise', false)
+        app.arcPhase = 0.06
+      }
+    }
+    Themes.blendToObj(app.theme, Themes.PRESETS[app.targetTheme], blendRate)
+  }
+
+  // 同步当前天体弧线坐标（从右到左平滑移动）
+  const targetSun = Themes.sunArcPos(app.arcPhase, horizonN)
+  app.theme.sunPos[0] += (targetSun[0] - app.theme.sunPos[0]) * Math.min(1, dt * 4.5)
+  app.theme.sunPos[1] += (targetSun[1] - app.theme.sunPos[1]) * Math.min(1, dt * 4.5)
+
+  // 实时风力与阵风脉动（驱动风帆鼓胀、衣袂飘动、灯笼摇晃、浪花与雨丝倾角）
+  const gust = 0.5 + 0.5 * Math.sin(app.t * 0.72) * Math.sin(app.t * 1.48 + 1.1)
+  app.wind = app.theme.wind * (0.78 + 0.44 * gust)
+
+  // 沉稳海浪起伏
+  const wAmp = app.theme.waveAmp
+  const swell1 = Math.sin(app.t * 1.15 + app.worldX * 0.010)
+  const swell2 = Math.sin(app.t * 1.85 - app.worldX * 0.016 + 1.4)
+  app.bobY = (swell1 * 2.1 + swell2 * 0.8) * wAmp
+  const targetPitch = (Math.cos(app.t * 1.15 + app.worldX * 0.010) * 0.030 + swell2 * 0.012) * app.facing * (0.65 + 0.35 * wAmp)
+  app.pitch += (targetPitch - app.pitch) * (1 - Math.exp(-dt * 4.2))
+
+  // 暴雨双闪雷霆
+  if (!app.freezeBolt) {
+    app.boltAge += dt
+    const l = evalLightning(app.boltAge)
+    app.flash = l.flash
+    app.boltArc = l.arc
+    if (app.targetTheme === 'storm') {
+      app.thunderTimer -= dt
+      if (app.thunderTimer <= 0) {
+        triggerBolt()
+        app.thunderTimer = 6.2 + Math.random() * 6.8
+      }
     }
   }
-  Palettes.blendTowards(app.pal, app.targetWeather, 1 - Math.exp(-dt * 1.45))
 
-  // 航行达到一定航程自动触发一次海上奇观事件（无缝推拉电影镜头）
-  if (!app.event && Math.abs(Boat.state.worldX) > app.nextAutoEventDist) {
-    app.nextAutoEventDist += 420
-    triggerEvent()
-  }
+  app.cinematic += (app.cinematicTarget - app.cinematic) * (1 - Math.exp(-dt * 1.9))
 
-  // 更新奇观事件进度与淡入淡出
-  if (app.event) {
-    app.event.timer += dt
-    app.event.progress = Math.min(1, app.event.timer / app.event.dur)
-    const fadeIn = Math.min(1, app.event.timer / 2.2)
-    const fadeOut = Math.min(1, (app.event.dur - app.event.timer) / 2.0)
-    app.event.alpha = Math.max(0, Math.min(fadeIn, fadeOut))
-    if (app.event.timer >= app.event.dur) endEvent()
-  }
+  const logH = app.landscape ? 248 : 590
+  const logW = Math.max(220, Math.round(logH * StormGL.aspect()))
+  const horizonPx = Math.round(logH * horizonN)
 
-  // 移动端竖屏双态运镜：静默近景 (zoom 1.24 像素极细又看清船与修士) ↔ 事件宽广留白 (zoom 1.0 全景大苍穹)
-  const targetCine = app.event ? 1 : 0
-  app.cinematic += (targetCine - app.cinematic) * (1 - Math.exp(-dt * 1.65))
-  const tZoom = 1.24 * (1 - app.cinematic) + 1.0 * app.cinematic
-  const tCamX = (Boat.state.screenX / PixelWorld.W) * (1 - app.cinematic) + 0.5 * app.cinematic
-  const tCamY = 0.56 * (1 - app.cinematic) + 0.5 * app.cinematic
-  const kCam = 1 - Math.exp(-dt * 2.1)
-  app.zoom += (tZoom - app.zoom) * kCam
-  app.camX += (tCamX - app.camX) * kCam
-  app.camY += (tCamY - app.camY) * kCam
+  const closeW = app.landscape ? 264 : 224
+  const wideW = app.landscape ? 176 : 152
+  const boatW = closeW * (1 - app.cinematic) + wideW * app.cinematic
+  const boatH = boatW * BOAT_ASPECT
+  const boatX = logW * (app.landscape ? (0.40 + app.cinematic * 0.03) : (0.46 - app.cinematic * 0.03))
+  const boatY = horizonPx - boatH * 0.5 + 4 + app.bobY
 
-  // 更新天气、单桅渔舟、像素世界与电影后处理
-  Weather.update(dt, app.t, app.pal, Boat.state.vx)
-  Boat.update(dt, app.t, app.pal, PixelWorld.HORIZON, app.cinematic)
-  PixelWorld.render(app.t, app.pal, Boat.state.worldX, app.event)
-
-  const hi = app.pal.c[5]
-  PostGL.render({
-    sceneCv: PixelWorld.sceneCv,
-    glowCv: PixelWorld.glowCv,
-    w: PixelWorld.W,
-    h: PixelWorld.H,
-    camX: app.camX,
-    camY: app.camY,
-    zoom: app.zoom,
-    sunX: app.pal.sunPos[0],
-    sunY: app.pal.sunPos[1],
-    rayColor: app.pal.rayColor,
-    waterTint: app.pal.waterTint,
-    highlightCol: [hi[0] / 255, hi[1] / 255, hi[2] / 255],
+  StormGL.render({
+    logW,
+    logH,
+    boatX,
+    boatY,
+    boatW,
+    boatH,
+    boatPitch: app.pitch,
+    boatFlip: app.facing,
+    horizonPx,
+    worldX: app.worldX,
     time: app.t,
-    worldX: Boat.state.worldX,
-    horizon: PixelWorld.HORIZON / PixelWorld.H,
-    waveAmp: app.pal.waveAmp,
-    rays: app.pal.rays,
-    bloom: app.pal.bloom,
-    mist: app.pal.mist,
-    storm: app.pal.storm,
-    flash: Weather.state.flash,
+    flash: app.flash,
+    boltArc: app.boltArc,
+    boltX: app.boltX,
+    boltSeed: app.boltSeed,
     cinematic: app.cinematic,
+    wind: app.wind,
+    pose: app.pose,
+    theme: app.theme,
   })
 
-  updateUI()
+  const knots = (Math.abs(app.vx) * 0.24).toFixed(1)
+  const li = (Math.abs(app.worldX) / 42).toFixed(1)
+  $('subLine').textContent = `${POSE_NAMES[app.pose]} · ${app.anchored ? '已抛锚' : knots + ' 节'}`
+  $('distReadout').textContent = `航程 ${li} 里`
+
   requestAnimationFrame(tick)
 }
 
-function boot() {
-  PostGL.init()
-  PostGL.resize()
-  window.addEventListener('resize', PostGL.resize)
+async function boot() {
+  await StormGL.init()
   bindUI()
   const qs = new URLSearchParams(location.search)
-  const initW = qs.get('w')
-  if (initW && Palettes.PRESETS[initW]) {
-    app.targetWeather = initW
-    app.pal = Palettes.cloneState(initW)
-    setWeather(initW)
-  } else {
-    setWeather('sunrise')
+  applyOrientation(qs.get('orient') === 'landscape', true)
+  setTheme(qs.get('weather') || 'storm', true)
+  if (qs.get('phase')) {
+    app.arcPhase = parseFloat(qs.get('phase'))
+    app.theme.sunPos = Themes.sunArcPos(app.arcPhase, app.landscape ? 0.82 : 0.795)
   }
-  const initEv = qs.get('ev')
-  if (initEv !== null && initEv !== '') {
-    triggerEvent(Number(initEv) || 0)
+  if (qs.get('freeze') === '1') app.freezeCycle = true
+  if (qs.get('pose') && qs.get('pose') in POSE_MAP) setPose(POSE_MAP[qs.get('pose')])
+  if (qs.get('view') === 'wide') {
+    toggleCinematic()
     app.cinematic = 1
-    app.zoom = 1.0
-    app.camX = 0.5
-    app.camY = 0.5
-    if (app.event) {
-      app.event.timer = 3.5
-      app.event.alpha = 1
-      app.event.progress = 0.3
-    }
-    Boat.state.screenX = 92
-    if (initW === 'storm') Weather.spawnBolt()
   }
-  setTimeout(() => $('hint').classList.add('fade'), 6200)
+  if (qs.get('bolt') === '1' || qs.get('bolt') === 'peak') {
+    app.freezeBolt = true
+    const l = evalLightning(0.06)
+    app.flash = l.flash
+    app.boltArc = l.arc
+    app.boltX = 0.74
+    app.boltSeed = 4.2
+  }
+  if (qs.get('clean') === '1') {
+    app.clean = true
+    stageEl.classList.add('clean')
+  }
+  window.addEventListener('resize', StormGL.resize)
   window.ready = true
   requestAnimationFrame(tick)
 }

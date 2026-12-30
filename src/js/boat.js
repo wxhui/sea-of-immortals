@@ -35,16 +35,16 @@ const Boat = (() => {
     }
   }
 
-  function update(dt, t, pal, horizonY, cinematicBlend) {
+  function update(dt, t, pal, worldW, boatWaterY, cinematicBlend) {
     let thrust = state.touchSteer
     if (keys.KeyD || keys.ArrowRight) thrust += 1
     if (keys.KeyA || keys.ArrowLeft) thrust -= 1
     thrust = Math.max(-1, Math.min(1, thrust))
 
     if (state.anchored) thrust = 0
-    else if (thrust === 0 && state.autoCruise) thrust = 0.52 * state.facing
+    else if (thrust === 0 && state.autoCruise) thrust = 0.50 * state.facing
 
-    const maxSpd = 38 + pal.storm * 10
+    const maxSpd = 36 + pal.storm * 10
     const targetVx = state.anchored ? 0 : thrust * maxSpd
     state.vx += (targetVx - state.vx) * (1 - Math.exp(-dt * 2.3))
     if (Math.abs(state.vx) > 2.0) state.facing = state.vx >= 0 ? 1 : -1
@@ -53,14 +53,14 @@ const Boat = (() => {
     const targetSail = state.anchored ? 0.16 : Math.min(1, 0.44 + Math.abs(state.vx) / 40)
     state.sailOpen += (targetSail - state.sailOpen) * (1 - Math.exp(-dt * 3.0))
 
-    // 移动端竖屏(320宽)：静默近景船居画面黄金中心(158)，事件宽广留白退至左下三分位(92)为右侧与上方奇观留白
-    const targetX = 158 * (1 - cinematicBlend) + 92 * cinematicBlend
+    // 静默近景船居黄金中心(0.49*W)，事件宽广留白退至左下三分位(0.28*W)衬托远海奇观
+    const targetX = worldW * (0.49 * (1 - cinematicBlend) + 0.28 * cinematicBlend)
     state.screenX += (targetX - state.screenX) * (1 - Math.exp(-dt * 2.0))
 
     const bowY = Weather.waveHeight(state.worldX + 30 * state.facing, t, pal.waveAmp)
     const sternY = Weather.waveHeight(state.worldX - 30 * state.facing, t, pal.waveAmp)
     state.waveOffsetY = (bowY + sternY) * 0.5
-    const targetPitch = Math.atan2(bowY - sternY, 60) * state.facing
+    const targetPitch = Math.atan2(bowY - sternY, 64) * state.facing
     state.pitch += (targetPitch - state.pitch) * (1 - Math.exp(-dt * 6.0))
     state.lanternSwing = Math.sin(t * 2.7 + state.pitch * 4.5) * (0.16 + pal.storm * 0.22)
 
@@ -69,9 +69,9 @@ const Boat = (() => {
       for (const s of splashes) {
         if (s.life <= 0 && Math.random() < 0.24 + spd * 0.01 + pal.storm * 0.18) {
           s.x = state.screenX + state.facing * 40 + (Math.random() - 0.5) * 5
-          s.y = horizonY + state.waveOffsetY + 2
+          s.y = boatWaterY + state.waveOffsetY + 2
           s.vx = -state.facing * (12 + Math.random() * 20)
-          s.vy = -(9 + Math.random() * 15 + pal.storm * 8)
+          s.vy = -(9 + Math.random() * 14 + pal.storm * 7)
           s.life = 0.45 + Math.random() * 0.35
           break
         }
@@ -110,9 +110,9 @@ const Boat = (() => {
     return `rgb(${r},${g},${b})`
   }
 
-  function draw(ctx, glowCtx, t, pal, horizonY) {
+  function draw(ctx, glowCtx, t, pal, boatWaterY) {
     const bx = Math.round(state.screenX)
-    const by = Math.round(horizonY + state.waveOffsetY)
+    const by = Math.round(boatWaterY + state.waveOffsetY)
 
     const ink = mixCol(pal.c[0], [7, 9, 13], 0.6)
     const woodDark = mixCol(pal.c[1], [44, 28, 20], 0.62)

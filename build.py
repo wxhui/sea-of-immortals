@@ -1,4 +1,5 @@
-"""将 sea-of-immortals 模块化源码拼装为可离线双击运行的单文件 index.html。"""
+"""将 sea-of-immortals 源码与 NB3 精雕船体三通道精灵拼装为离线单文件 index.html。"""
+from base64 import b64encode
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -10,18 +11,28 @@ def inject(text: str, marker: str, data: str) -> str:
     return text.replace(marker, data)
 
 
+def png_uri(path: Path) -> str:
+    return "data:image/png;base64," + b64encode(path.read_bytes()).decode("ascii")
+
+
 def build() -> None:
     src = ROOT / "src"
+    sprites = ROOT / "assets/sprites"
     html = (src / "page.html").read_text(encoding="utf-8")
     css = (src / "styles.css").read_text(encoding="utf-8").strip()
-    frag = (src / "shaders" / "post.frag").read_text(encoding="utf-8").strip()
+    frag = (src / "shaders/storm.frag").read_text(encoding="utf-8").strip()
 
-    js_order = ["palette.js", "weather.js", "boat.js", "pixel.js", "postgl.js", "main.js"]
+    js_order = ["themes.js", "stormgl.js", "main.js"]
     chunks = []
     for name in js_order:
         body = (src / "js" / name).read_text(encoding="utf-8").strip()
         chunks.append(f"// === {name} ===\n{body}")
     app = "(function(){\n'use strict';\n\n" + "\n\n".join(chunks) + "\n})();"
+    app = inject(app, "__BOAT_ALBEDO_URI__", png_uri(sprites / "boat_albedo.png"))
+    app = inject(app, "__BOAT_NORMAL_URI__", png_uri(sprites / "boat_normal.png"))
+    app = inject(app, "__BOAT_EMISSIVE_URI__", png_uri(sprites / "boat_emissive.png"))
+    app = inject(app, "__TAOIST_ALBEDO_URI__", png_uri(sprites / "taoist_albedo.png"))
+    app = inject(app, "__TAOIST_NORMAL_URI__", png_uri(sprites / "taoist_normal.png"))
 
     html = inject(html, "/*CSS*/", css)
     html = inject(html, "/*FRAG*/", frag)

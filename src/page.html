@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
-  <title>沧溟寻仙 · 移动端切片</title>
+  <title>沧溟寻仙 · 六象海天切片</title>
   <style>/*CSS*/</style>
 </head>
 <body>
@@ -12,47 +12,41 @@
     <div class="letterbox top" aria-hidden="true"></div>
     <div class="letterbox bottom" aria-hidden="true"></div>
 
-    <!-- 竖屏极简无边框海报抬头 -->
+    <!-- 极隐形抬头：随天象变化名称 -->
     <header id="masthead">
       <div class="mast-left">
-        <div id="seaTitle">东海 · 沧溟浅域</div>
-        <div id="weatherLine">沧海日出 · 05:45</div>
-        <div id="cameraTag">静默近景</div>
+        <div id="seaTitle">玄溟 · 暴雨夜航</div>
+        <div id="subLine">独舟近景 · 3.8 节</div>
       </div>
-      <div class="mast-right">
-        <div id="knotReadout">3.8 节</div>
-        <div id="distReadout">航程 0.0 里</div>
-      </div>
+      <div class="mast-right" id="distReadout">航程 0.0 里</div>
     </header>
 
-    <!-- 奇观事件诗意题字 -->
-    <div id="eventBanner" aria-live="polite">
-      <div id="eventTitle"></div>
-      <div id="eventSub"></div>
-    </div>
-
-    <!-- 移动端竖屏紧凑双排控制区 -->
-    <nav id="dock" aria-label="天象与镜头控制">
-      <div class="dock-row" id="weatherBtns">
-        <button type="button" data-weather="sunrise">日出</button>
-        <button type="button" data-weather="sun">烈日</button>
-        <button type="button" data-weather="sunset">日落</button>
-        <button type="button" data-weather="night">星夜</button>
-        <button type="button" data-weather="mist">雨雾</button>
-        <button type="button" data-weather="storm">雷暴</button>
-      </div>
-      <div class="dock-row actions">
-        <button type="button" id="btnAuto" aria-pressed="true">巡航</button>
-        <button type="button" id="btnEvent">触发奇观</button>
-        <button type="button" id="btnCycle" aria-pressed="false">天象流转</button>
+    <!-- 极隐形双排底栏：上排六天象，下排姿态与操控 -->
+    <footer id="dockWrap">
+      <nav class="dock-row" id="weatherDock" aria-label="天象切换">
+        <button type="button" data-w="sunrise">日出</button>
+        <button type="button" data-w="sun">烈日</button>
+        <button type="button" data-w="sunset">日落</button>
+        <button type="button" data-w="night">星夜</button>
+        <button type="button" data-w="mist">雨雾</button>
+        <button type="button" data-w="storm" class="active">暴雨</button>
+      </nav>
+      <nav class="dock-row" id="dock" aria-label="道士姿态与航行操控">
+        <button type="button" data-p="0" class="active">立</button>
+        <button type="button" data-p="1">坐</button>
+        <button type="button" data-p="2">卧</button>
+        <button type="button" data-p="3">钓</button>
+        <span class="sep" aria-hidden="true"></span>
+        <button type="button" id="btnAuto" class="active">巡航</button>
+        <button type="button" id="btnBolt">引雷</button>
+        <button type="button" id="btnView">留白</button>
+        <button type="button" id="btnOrient">横屏</button>
         <button type="button" id="btnHide">净屏</button>
-      </div>
-    </nav>
-
-    <div id="hint">按住屏幕左右驾舟 · 空格抛锚 · 双击净屏</div>
+      </nav>
+    </footer>
   </main>
 
-  <script type="x-shader/x-fragment" id="post-frag">/*FRAG*/</script>
+  <script type="x-shader/x-fragment" id="storm-frag">/*FRAG*/</script>
   <script>/*APP*/</script>
 </body>
 </html>

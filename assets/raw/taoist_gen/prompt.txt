@@ -1,0 +1,12 @@
+2D high-craft dark atmospheric pixel art character sprite sheet in a clean 2x2 grid on a 100% solid flat pure magenta (#FF00FF) background. ZERO text, ZERO labels, ZERO grid lines, ZERO frames, ZERO ground shadows, ZERO floor.
+
+Character design (must stay 100% identical across all 4 poses):
+A lone ancient Chinese wandering Taoist swordsman / immortal seeker matching weathered maritime dark pixel art style: wide weathered conical bamboo hat (douli) casting shadow over face, dark slate-blue layered Taoist robe and tattered cloak, dark boots, an ancient Chinese straight sword slung diagonally across the back. Crisp hand-crafted pixel art with rich dark fabric shading, muted slate blue / charcoal / warm ochre accents, no neon colors, no anime big eyes, 100% side-profile facing LEFT in every pose, consistent character scale and height across all 4 quadrants with generous empty magenta space between all 4 sprites.
+
+Exact 2x2 layout:
+- Top-left quadrant: STANDING pose facing left, calm lone swordsman standing upright gazing forward, one hand near sword hilt or tucked in sleeve, cloak subtly billowing behind.
+- Top-right quadrant: SITTING MEDITATION pose facing left, cross-legged lotus meditation seated upright, hands resting in Daoist mudra on knees, sword visible behind back.
+- Bottom-left quadrant: RECLINING / LYING pose facing left, relaxed half-reclining side-lying rest, leaning back on one elbow with one knee bent up, conical bamboo hat tilted low over face for a nap.
+- Bottom-right quadrant: FISHING pose facing left, seated low leaning slightly forward holding a wooden bamboo fishing rod handle angled forward-left (keep rod short and crisp inside quadrant).
+
+Strict technical rules: solid flat #FF00FF pure magenta background everywhere, crisp non-blurry pixel edges, zero vignette, zero mist, zero particles, zero background elements.
