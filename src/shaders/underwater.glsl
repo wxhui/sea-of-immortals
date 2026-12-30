@@ -170,24 +170,19 @@ vec3 renderUnderwater(vec2 pix, float waterlineY, float baseWaterY, vec2 lurePos
     }
   }
 
-  // === 第 2 层：深渊远中景「百丈巨鲲」（大幅度潜浮遨游 + 摆尾推进变速 + 远近雾度呼吸！）===
+  // === 第 2 层：深渊远中景「百丈巨鲲」(3 帧摆尾真动画 + 40% 深海雾化压迫感 + 微小伴游鱼群！) ===
+  // 故意画在中景礁岭之前，让中景礁石、亮橙灵鱼、鱼线从巨鲲身前遮挡经过，瞬间拉出几十丈深的距离感！
   {
-    float kPeriod = 36.0;
-    float kt = mod(uTime + 13.0, kPeriod) / kPeriod;
-    // 与 3 帧摆尾周期同步的推进-滑翔韵律（摆尾发力前冲、平展略缓，告别呆板匀速！）
-    float kProg = kt + sin(uTime * 2.8) * 0.0042 + sin(kt * 12.566) * 0.022;
-    float kx = mix(uLogical.x + 175.0, -175.0, kProg);
-    // 大弧度深渊遨游：先从深渊下方向右上昂首上浮掠过光柱，再舒展沉潜回深海！
-    float ky = baseWaterY + seaH * 0.44
-             + sin(kProg * 6.283 + 1.1) * (seaH * 0.19)
-             + cos(kProg * 12.566) * (seaH * 0.05);
+    float kx = evalKunWorldX();
+    // 巨鲲居中上偏深渊处，背鳍恰与海面预兆呼应，长波浪沉稳潜浮
+    float ky = baseWaterY + seaH * 0.42 + sin(uTime * 0.32) * min(12.0, seaH * 0.08);
     vec4 kunPx = sampleKunAnim(ip, vec2(kx, ky));
     if (kunPx.a > 0.5) {
       vec3 kCol = kunPx.rgb * mix(0.64, 1.02, 0.32 + 0.68 * (1.0 - isNight));
-      // 远近深度呼吸雾化（26%..48%）：游近光柱时更清晰、沉潜远去时更幽深神秘！
-      float kunFog = 0.36 + 0.12 * sin(kProg * 6.283 + 1.1);
-      kCol = mix(kCol, waterBg * 1.08, kunFog);
-      kCol += rayCol * rayAmt * 0.44;
+      // 40% 深海青蓝空气透视雾化 → 立刻显得庞大、深远、充满压迫感！
+      kCol = mix(kCol, waterBg * 1.08, 0.38);
+      // 掠过丁达尔光柱时背脊星点与冷目微亮
+      kCol += rayCol * rayAmt * 0.42;
       col = kCol;
     }
     // 5 条仅 3px 大的微小伴游鱼紧随巨鲲身周（极致尺度参照，衬托巨鲲百丈之巨！）
@@ -247,21 +242,17 @@ vec3 renderUnderwater(vec2 pix, float waterlineY, float baseWaterY, vec2 lurePos
     col = sandCol;
   }
 
-  // 灵巧玄龟（斜向大弧度盘游 + 划水发力节奏同步，彻底告别直线匀速！）
+  // 灵巧玄龟（56x32，仅为巨鲲 1/5 大！3 帧抬鳍划水真动画 + 近景极低雾化清晰锐利！）
   {
-    float tPeriod = 22.0;
-    float tt = mod(uTime + 3.2, tPeriod) / tPeriod;
-    // 下压划水时轻快前冲、抬鳍蓄力时微微悬浮缓速
-    float tProg = tt + sin(uTime * 4.8) * 0.0048 + sin(tt * 12.566) * 0.025;
-    float tx = mix(-38.0, uLogical.x + 38.0, tProg);
-    // 从左下礁石旁斜向上优雅游向中上层水域，再顺流缓降游出画面！
-    float ty = baseWaterY + seaH * 0.58
-             - sin(tProg * 3.14159) * (seaH * 0.24)
-             + sin(tProg * 9.424) * (seaH * 0.07);
+    float tPeriod = 19.0;
+    float tt = mod(uTime + 2.5, tPeriod) / tPeriod;
+    float tProg = tt + sin(tt * 18.85) * 0.015;
+    float tx = mix(-36.0, uLogical.x + 36.0, tProg);
+    float ty = uLogical.y - floor(seaH * 0.21) - sin(tProg * 6.283) * min(12.0, seaH * 0.09);
     vec4 turPx = sampleTurtleAnim(ip, vec2(tx, ty));
     if (turPx.a > 0.5) {
       vec3 tCol = turPx.rgb * mix(0.68, 1.06, 0.35 + 0.65 * (1.0 - isNight));
-      tCol = mix(tCol, waterBg, 0.08);
+      tCol = mix(tCol, waterBg, 0.08); // 近景低雾化，清晰立体
       tCol += rayCol * rayAmt * 0.30;
       col = tCol;
     }
