@@ -1,0 +1,16 @@
+Create a clean, iconic indie-game pixel art sprite of a slender ancient Chinese single-mast wooden xianxia sampan / lone-voyage fishing boat seen from a strict 100% flat orthographic side profile facing LEFT, isolated centered on a 100% solid flat pure magenta background (#FF00FF).
+
+Art style & pixel discipline (CRITICAL):
+- Authentic crisp medium-resolution indie pixel art (like Eastward / Sea of Stars / Blasphemous), designed for a ~144x96 logical pixel grid, upscaled cleanly with sharp nearest-neighbor pixel blocks.
+- Clean deliberate pixel clusters, crisp dark warm-brown outlines (#2B1E18), LIMITED harmonious color palette (around 24-32 distinct colors total), ZERO painterly brush noise, ZERO photographic texture, ZERO anti-aliasing, ZERO blurry edges.
+- 100% FLAT NEUTRAL EVEN LIGHTING (game albedo sprite): NO dramatic directional shadows, NO baked sunlight or rim glow, NO flame glow, NO halos, NO vignette, NO water, NO reflection, NO sky, NO ground shadow.
+
+Boat design & proportions (slender, graceful, warm-toned — NOT dark or bulky):
+- Hull: graceful, sleek upturned ancient Chinese wooden hull in warm sunlit chestnut / weathered honey-brown timber (medium-bright warm wood tones, NOT dark charcoal or muddy brown), with clean horizontal plank lines and a refined muted vermilion-red lower accent stripe. Small curved wooden rudder at the stern.
+- Empty Foredeck: open, uncluttered flat wooden deck in the front half of the boat — COMPLETELY EMPTY DECK with NO person, NO Taoist, NO character, NO figure on board.
+- Small Low Cabin: a COMPACT, low-profile arched woven-bamboo canopy cabin (wupeng) tucked neatly in the rear third of the hull (small and delicate — only about 22% of hull length and low height, well below the sail bottom) in warm tan woven bamboo and light timber, with one tiny lattice window.
+- Mast & Sail: a single sturdy warm-brown bamboo-timber mast slightly forward of the cabin, carrying a tall graceful traditional Chinese junk sail with 4-5 horizontal bamboo battens, made of bright warm cream / ivory-linen cloth with a couple of neat subtle woven patches (clean warm off-white, NOT dirty grey). Keep rigging minimal and clean (only 2-3 solid continuous dark-brown stay lines, NO fragile dotted thin threads).
+- Bow Davit & Unlit Lantern: a slender curved wooden davit arm at the left prow holding a small empty dark-iron hanging brazier cage (COMPLETELY UNLIT — NO flame, NO orange fire, NO glow).
+- Stern: a neat short wooden stern post with one tiny muted crimson paper lantern (unlit, no glow).
+
+Strict background rule: 100% uniform solid pure magenta (#FF00FF) everywhere outside the boat silhouette, including inside the rigging and lantern arm. ZERO text, ZERO borders, ZERO water.

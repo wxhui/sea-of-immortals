@@ -1,7 +1,7 @@
 // 沧溟寻仙 V2 主控：日月自右向左流转、动态风力与阵风、独立四态道士、双闪分形雷霆、竖横屏切换
 const $ = (id) => document.getElementById(id)
 const stageEl = $('stage')
-const BOAT_ASPECT = 201 / 300
+const BOAT_ASPECT = 84 / 144
 const BOAT_ART_W = 144 // 古舟原生美术像素宽度（1:1 绘制，不随运镜缩放）
 const keys = Object.create(null)
 const POSE_NAMES = ['站立观海', '盘坐吐纳', '倚舷小憩', '孤舟垂钓']

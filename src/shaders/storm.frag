@@ -153,20 +153,20 @@ vec4 shadeBoat(vec2 p, vec2 fireP, float flicker) {
   if (buv.x < -0.01 || buv.x > 1.01 || buv.y < -0.01 || buv.y > 1.01) return vec4(0.0);
   if (buv.x < 0.0 || buv.x > 1.0 || buv.y < 0.0 || buv.y > 1.0) return vec4(0.0);
 
-  // 读取像素级刚柔遮罩（桅杆与 5 根横竹骨严格为 0.0，绝不扭曲！）
-  float clothFlex = texture(uEmissive, buv).g * step(0.25, buv.x) * step(buv.y, 0.66);
+  // 读取像素级刚柔遮罩（桅杆与横竹骨严格为 0.0，绝不扭曲！）
+  float clothFlex = texture(uEmissive, buv).g * step(0.42, buv.x) * step(buv.y, 0.66);
 
-  // 物理正确的单向柔和鼓风呼吸（最大 ~0.9px，且只在柔软帆布格正中微微鼓胀，无任何蛇形高频扭曲！）
+  // 物理正确的单向柔和鼓风呼吸（仅在柔软帆布格正中微微鼓胀）
   float gustBreath = 0.55 + 0.45 * sin(uTime * (1.45 + uWind * 0.85) - buv.y * 2.4);
   float microRipple = sin(uTime * (3.2 + uWind * 2.4) - buv.x * 9.0 + buv.y * 4.5);
   float billow = clothFlex * (0.0022 + 0.0026 * uWind) * gustBreath;
   vec2 sampleUV = clamp(buv - vec2(billow, clothFlex * microRipple * 0.0005 * uWind), 0.0, 0.999);
 
   // 确认偏移后仍处于帆布区，防止把相邻刚性竹骨像素拉进帆布
-  float sampleFlex = texture(uEmissive, sampleUV).g * step(0.25, sampleUV.x) * step(sampleUV.y, 0.66);
+  float sampleFlex = texture(uEmissive, sampleUV).g * step(0.42, sampleUV.x) * step(sampleUV.y, 0.66);
   if (clothFlex > 0.02 && sampleFlex < 0.02) sampleUV = buv;
 
-  vec2 texDim = vec2(300.0, 201.0);
+  vec2 texDim = vec2(144.0, 84.0);
   vec2 snapBuv = (floor(sampleUV * texDim) + 0.5) / texDim;
   vec4 alb = texture(uAlbedo, snapBuv);
   if (alb.a < 0.5) return vec4(0.0);
@@ -187,7 +187,7 @@ vec4 shadeBoat(vec2 p, vec2 fireP, float flicker) {
   float lamp = uEnvA.x;
   if (lamp > 0.02) {
     vec3 emi = texture(uEmissive, snapBuv).rgb;
-    float onlyBowLamp = step(sampleUV.x, 0.14) * lamp;
+    float onlyBowLamp = step(sampleUV.x, 0.10) * lamp;
     lit += emi * onlyBowLamp * vec3(1.85, 1.50, 1.10) * (0.85 + 0.25 * flicker);
 
     // 火焰随风向后微斜跃动
@@ -231,14 +231,14 @@ vec4 evalRibbon(vec2 p, vec2 anchorP, float lenPx, float baseW, float phaseOff, 
 // 独立四态道士（0站立 / 1盘坐 / 2斜躺 / 3垂钓）：本体与古剑 100% 刚性清晰绝不扭曲！
 vec4 shadeTaoist(vec2 p, vec2 fireP, float flicker, out vec2 rodTipWorld, out vec2 scarfAnchorWorld) {
   int poseIdx = int(floor(uPose + 0.5));
-  // 船体 UV 中的道士脚底锚点（垂钓靠船首使竹竿与鱼线伸出船头前方，坐/卧稳居甲板中前部）
-  vec2 footBuv = poseIdx == 3 ? vec2(0.172, 0.824)
-               : poseIdx == 2 ? vec2(0.242, 0.834)
-               : poseIdx == 1 ? vec2(0.226, 0.832)
-               :                vec2(0.218, 0.828);
+  // 船体 UV 中的道士脚底锚点（新船前甲板宽敞，坐/卧/立稳居前中甲板，垂钓靠船首）
+  vec2 footBuv = poseIdx == 3 ? vec2(0.215, 0.810)
+               : poseIdx == 2 ? vec2(0.355, 0.822)
+               : poseIdx == 1 ? vec2(0.335, 0.820)
+               :                vec2(0.315, 0.812);
   // 极细微沉稳呼吸微动（不扭曲任何像素）
   float breath = sin(uTime * (poseIdx == 1 ? 1.45 : 1.95)) * (poseIdx == 2 ? 0.0012 : 0.0022);
-  float cellH = 0.268;
+  float cellH = 0.34;
   float cellW = cellH * (uBoatRect.w / uBoatRect.z);
 
   // 垂钓竿梢世界坐标
@@ -290,7 +290,7 @@ vec4 shadeVessel(vec2 p, vec2 fireP, float flicker, bool drawLine) {
   vec4 boat = shadeBoat(p, fireP, flicker);
 
   // 1. 桅杆顶端迎风猎猎飘扬的暗朱测风长带（真物理飘动，瞬间带来海风感！）
-  vec2 mastTopP = boatUVToWorld(vec2(0.4417, 0.022));
+  vec2 mastTopP = boatUVToWorld(vec2(0.5556, 0.012));
   vec4 mastFlag = evalRibbon(p, mastTopP, uBoatRect.z * (0.095 + 0.035 * uWind), 1.35, 0.4, vec3(0.58, 0.16, 0.13), fireP, flicker);
   vec4 outCol = mix(boat, mastFlag, mastFlag.a * (1.0 - boat.a * 0.6));
 
@@ -544,7 +544,7 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
   float aspect = uRes.x / max(1.0, uRes.y);
   float horizonN = uHorizonPx / uLogical.y;
   float flicker = 0.90 + 0.10 * sin(uTime * 13.7) + 0.05 * sin(uTime * 23.1);
-  vec2 fireP = boatUVToWorld(vec2(0.0562, 0.6656));
+  vec2 fireP = boatUVToWorld(vec2(0.029, 0.660));
 
   // 微起伏真实远海海平线轮廓（打破呆板一刀切直线！）
   float horizonWave = (vnoise(vec2(pix.x * 0.042 + uWorldX * 0.014, uTime * 0.45)) - 0.5) * (1.0 + 1.4 * uEnvB.z);
