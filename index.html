@@ -252,6 +252,25 @@ out vec4 frag;
 
 float sat(float x) { return clamp(x, 0.0, 1.0); }
 
+// 4x4 Bayer 有序抖动阈值（0..1），用于像素限色色阶平滑过渡
+float bayer4(vec2 p) {
+  int x = int(mod(floor(p.x), 4.0));
+  int y = int(mod(floor(p.y), 4.0));
+  int idx = y * 4 + x;
+  float m = 0.0;
+  if (idx == 0) m = 0.0;   else if (idx == 1) m = 8.0;  else if (idx == 2) m = 2.0;  else if (idx == 3) m = 10.0;
+  else if (idx == 4) m = 12.0; else if (idx == 5) m = 4.0; else if (idx == 6) m = 14.0; else if (idx == 7) m = 6.0;
+  else if (idx == 8) m = 3.0;  else if (idx == 9) m = 11.0; else if (idx == 10) m = 1.0; else if (idx == 11) m = 9.0;
+  else if (idx == 12) m = 15.0; else if (idx == 13) m = 7.0; else if (idx == 14) m = 13.0; else m = 5.0;
+  return (m + 0.5) / 16.0;
+}
+
+float ditherStep(float t, float levels, vec2 px) {
+  float v = sat(t) * levels;
+  float b = bayer4(px);
+  return floor(v + (b - 0.5) * 0.85) / levels;
+}
+
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
@@ -362,15 +381,10 @@ vec4 shadeBoat(vec2 p, vec2 fireP, float flicker) {
   // 读取像素级刚柔遮罩（桅杆与横竹骨严格为 0.0，绝不扭曲！）
   float clothFlex = texture(uEmissive, buv).g * step(0.42, buv.x) * step(buv.y, 0.66);
 
-  // 物理正确的单向柔和鼓风呼吸（仅在柔软帆布格正中微微鼓胀）
-  float gustBreath = 0.55 + 0.45 * sin(uTime * (1.45 + uWind * 0.85) - buv.y * 2.4);
-  float microRipple = sin(uTime * (3.2 + uWind * 2.4) - buv.x * 9.0 + buv.y * 4.5);
-  float billow = clothFlex * (0.0022 + 0.0026 * uWind) * gustBreath;
-  vec2 sampleUV = clamp(buv - vec2(billow, clothFlex * microRipple * 0.0005 * uWind), 0.0, 0.999);
-
-  // 确认偏移后仍处于帆布区，防止把相邻刚性竹骨像素拉进帆布
-  float sampleFlex = texture(uEmissive, sampleUV).g * step(0.42, sampleUV.x) * step(sampleUV.y, 0.66);
-  if (clothFlex > 0.02 && sampleFlex < 0.02) sampleUV = buv;
+  // 粗像素网格下严禁亚像素 UV 偏移（彻底消除竖影/剪切扭曲），改用纯法线鼓腹呼吸表现海风吹拂！
+  float gustBreath = 0.55 + 0.45 * sin(uTime * (1.65 + uWind * 0.95) - buv.y * 2.4);
+  float microRipple = sin(uTime * (3.2 + uWind * 2.2) - buv.x * 8.0 + buv.y * 4.2);
+  vec2 sampleUV = buv;
 
   vec2 texDim = vec2(144.0, 84.0);
   vec2 snapBuv = (floor(sampleUV * texDim) + 0.5) / texDim;
@@ -378,33 +392,30 @@ vec4 shadeBoat(vec2 p, vec2 fireP, float flicker) {
   if (alb.a < 0.5) return vec4(0.0);
 
   vec3 nrm = texture(uNormal, snapBuv).rgb * 2.0 - 1.0;
-  // 帆布吸风鼓满时的法线鼓腹弧度：阳光/月光/灯火在 8 格帆布上自然流转呼吸！
   if (clothFlex > 0.01) {
-    float bulge = clothFlex * (0.14 + 0.24 * uWind) * gustBreath;
-    nrm.x -= bulge + clothFlex * microRipple * 0.09 * uWind;
-    nrm.y += clothFlex * cos(uTime * (1.45 + uWind * 0.85) - buv.y * 2.4) * 0.08 * uWind;
+    float bulge = clothFlex * (0.18 + 0.28 * uWind) * gustBreath;
+    nrm.x -= bulge + clothFlex * microRipple * 0.10 * uWind;
+    nrm.y += clothFlex * cos(uTime * (1.65 + uWind * 0.95) - buv.y * 2.4) * 0.10 * uWind;
   }
   nrm.x *= uBoatFlip;
   nrm = normalize(nrm);
 
   vec3 lit = applySurfaceLighting(alb.rgb, nrm, p, sampleUV, fireP, flicker, clothFlex);
 
-  // 仅夜晚点亮船首炭盆热核与被风吹斜的跃动焰心
+  // 仅夜晚点亮船首炭盆热核与 4 帧离散像素跃动火苗 + 偶升火星
   float lamp = uEnvA.x;
   if (lamp > 0.02) {
     vec3 emi = texture(uEmissive, snapBuv).rgb;
     float onlyBowLamp = step(sampleUV.x, 0.10) * lamp;
-    lit += emi * onlyBowLamp * vec3(1.85, 1.50, 1.10) * (0.85 + 0.25 * flicker);
+    lit += emi * onlyBowLamp * vec3(1.85, 1.45, 0.95) * (0.85 + 0.20 * flicker);
 
-    // 火焰随风向后微斜跃动
-    float windTilt = (0.35 + 0.75 * uWind) * uBoatFlip;
-    vec2 fOff = p - (fireP + vec2(sin(uTime * 15.0) * 0.45 + windTilt * 0.9, -1.6));
-    fOff.x -= fOff.y * 0.28 * windTilt;
-    float flameDist = length(fOff * vec2(1.35, 0.72));
-    if (flameDist < 3.3) {
-      float fCore = smoothstep(3.3, 0.4, flameDist) * flicker * lamp;
-      lit = mix(lit, vec3(1.90, 1.10, 0.28), fCore * 0.88);
-      if (flameDist < 1.4) lit = mix(lit, vec3(2.45, 2.05, 1.25), fCore);
+    float fStep = floor(uTime * 8.0);
+    float fJit = (hash12(vec2(fStep, 3.1)) - 0.5) * 1.2;
+    vec2 fOff = floor(p) - floor(fireP + vec2(fJit + 0.4 * uBoatFlip, -1.0));
+    float flameDist = length(fOff * vec2(1.25, 0.85));
+    if (flameDist < 2.4) {
+      lit = mix(lit, vec3(1.95, 1.08, 0.26), 0.90 * lamp);
+      if (flameDist < 1.2) lit = vec3(2.45, 2.08, 1.28);
     }
   }
   return vec4(lit, 1.0);
@@ -527,61 +538,114 @@ vec4 shadeVessel(vec2 p, vec2 fireP, float flicker, bool drawLine) {
   return outCol;
 }
 
-// 细腻繁星与淡银星河
-vec3 starField(vec2 suv, float horizonN) {
+// 细腻像素繁星（严格 1px 方格 + 轻微闪烁 + 偶划流星）
+vec3 starField(vec2 pix, float horizonPx) {
   float starsAmt = uEnvB.x;
-  if (starsAmt < 0.01) return vec3(0.0);
-  float skyMask = smoothstep(horizonN, horizonN * 0.10, suv.y);
-  vec2 cell = floor(suv * uLogical * 0.68);
-  vec2 f = fract(suv * uLogical * 0.68) - 0.5;
-  float h = hash12(cell);
+  if (starsAmt < 0.01 || pix.y >= horizonPx - 4.0) return vec3(0.0);
+  float skyMask = smoothstep(horizonPx - 4.0, horizonPx * 0.14, pix.y);
+  vec2 ip = floor(pix);
+  // 稀疏 1px 像素星点（直接对齐美术网格）
+  float h = hash12(ip + vec2(13.7, 29.3));
   float star = 0.0;
-  if (h > 0.985) {
-    float tw = 0.62 + 0.38 * sin(uTime * (1.8 + fract(h * 73.0) * 3.0) + h * 190.0);
-    star = smoothstep(0.42, 0.04, length(f)) * tw * (0.55 + 0.45 * fract(h * 31.0));
+  if (h > 0.992) {
+    float tw = 0.55 + 0.45 * step(0.45, fract(uTime * (0.4 + fract(h * 53.0) * 0.9) + h * 19.0));
+    star = tw * (0.55 + 0.45 * fract(h * 31.0));
   }
-  float bandCoord = (suv.x * 0.72 + suv.y * 0.58 - 0.54);
-  float milky = exp(-bandCoord * bandCoord * 32.0) * fbm(vec2(suv.x * 4.5 + 1.3, suv.y * 7.5)) * 0.135;
-  vec3 tint = mix(vec3(0.76, 0.86, 1.0), vec3(1.0, 0.94, 0.82), fract(h * 19.0));
-  return (tint * star * 1.38 + vec3(0.45, 0.62, 0.92) * milky) * starsAmt * skyMask;
+  // 极低频夜空流星（每 11 秒划过一次斜向 6px 亮尾）
+  float mCycle = mod(uTime + 2.5, 11.0);
+  if (mCycle < 0.85) {
+    float mt = mCycle / 0.85;
+    vec2 mHead = vec2(uLogical.x * (0.85 - mt * 0.42), uLogical.y * (0.10 + mt * 0.14));
+    vec2 d = ip - floor(mHead);
+    float along = dot(d, normalize(vec2(1.0, -0.35)));
+    float perp = abs(dot(d, normalize(vec2(0.35, 1.0))));
+    if (along > 0.0 && along < 9.0 && perp < 0.75) {
+      star = max(star, (1.0 - along / 9.0) * sin(mt * 3.14159) * 1.4);
+    }
+  }
+  vec3 tint = mix(vec3(0.76, 0.88, 1.0), vec3(1.0, 0.94, 0.82), step(0.65, fract(h * 19.0)));
+  return tint * star * 1.25 * starsAmt * skyMask;
 }
 
-// 日出/烈日/日落灿烂太阳（带暖金大气散射 + 柔和穿云曦光）与星夜皎月
-vec3 celestialAndSunRays(vec2 suv, float horizonN, float cloudSilver) {
-  float rad = uSunCfg.z;
-  if (rad < 0.002) return vec3(0.0);
-  float aspect = uRes.x / max(1.0, uRes.y);
-  vec2 d = suv - uSunCfg.xy;
-  d.x *= aspect;
+// 纯像素同心色阶日月（实心像素盘 + 2 阶加法色阶光圈，自然透亮不发紫！）
+vec4 pixelCelestial(vec2 pix, float horizonPx) {
+  float radN = uSunCfg.z;
+  if (radN < 0.002 || pix.y >= horizonPx + 1.0) return vec4(0.0);
+  vec2 center = floor(uSunCfg.xy * uLogical);
+  float radPx = max(6.0, radN * uLogical.y * 1.08);
+  vec2 d = floor(pix) - center;
   float dist = length(d);
-  float aboveSea = smoothstep(horizonN + 0.015, horizonN - 0.015, suv.y);
-
-  // 广阔的 Mie 大气前向暖光散射，让日出与烈日真正有“阳光洒满天海”的通透感！
-  float halo = exp(-dist / (rad * 4.2)) * 0.52
-             + exp(-dist / (rad * 10.5)) * (0.22 + 0.14 * uSunGlow)
-             + exp(-dist / (rad * 24.0)) * (0.14 * uSunGlow);
-  float disc = smoothstep(rad * 1.08, rad * 0.80, dist);
 
   if (uSunCfg.w > 0.5) {
-    float mare = fbm(d * 38.0 + vec2(4.2, 1.8));
-    vec3 moonFace = mix(vec3(0.84, 0.90, 0.98), vec3(1.06, 1.02, 0.95), smoothstep(0.32, 0.68, mare));
-    return (moonFace * disc * 1.36 + vec3(0.48, 0.66, 0.96) * halo * 0.82) * aboveSea;
+    if (dist < radPx) {
+      float mare = step(0.56, vnoise(d * 0.24 + vec2(3.1, 1.7)));
+      return vec4(mix(vec3(0.96, 0.98, 0.90), vec3(0.76, 0.85, 0.84), mare * 0.42), 1.0);
+    }
+    if (dist < radPx * 1.42) return vec4(vec3(0.16, 0.26, 0.38), 0.0);
+    if (dist < radPx * 1.98) return vec4(vec3(0.06, 0.11, 0.19), 0.0);
+    return vec4(0.0);
   }
 
-  float heavyMist = smoothstep(0.74, 0.96, uEnvA.w);
-  float softDisc = mix(disc, smoothstep(rad * 2.2, rad * 0.2, dist) * 0.26, heavyMist);
-  float rimT = smoothstep(rad * 0.30, rad * 1.0, dist);
-  vec3 coreCol = mix(mix(uSunCol * 1.08, vec3(1.55, 1.38, 1.06), 0.52), uSunCol * 1.24, rimT);
+  if (dist < radPx) return vec4(mix(uSunCol * 1.12, vec3(1.32, 1.22, 0.96), 0.58), 1.0);
+  if (dist < radPx * 1.48) return vec4(uSunCol * 0.26, 0.0);
+  if (dist < radPx * 2.15) return vec4(uSunCol * 0.11, 0.0);
+  return vec4(0.0);
+}
 
-  // 非周期自然云隙曦光散射（告别均匀车轮辐条，柔和洒向海天）
-  float rays = 0.0;
-  if (uSunGlow > 0.15 && heavyMist < 0.7) {
-    float ang = atan(d.y, d.x);
-    float nRay = fbm(vec2(ang * 2.2 + 3.1, uTime * 0.04));
-    float rayMask = smoothstep(0.46, 0.86, nRay) * exp(-dist * 1.8) * smoothstep(rad * 0.8, rad * 3.5, dist);
-    rays = rayMask * uSunGlow * (0.14 + 0.10 * cloudSilver) * (1.0 - heavyMist);
+// 定期掠过日月前方的像素飞鸟群（3-4 只 3px 振翅剪影鸟）
+float pixelBirds(vec2 pix, float horizonPx) {
+  if (uEnvB.y > 0.4) return 0.0;
+  vec2 ip = floor(pix);
+  float cycle = 16.0;
+  float t = mod(uTime + 3.0, cycle);
+  if (t > 12.0) return 0.0;
+  float prog = t / 12.0;
+  float baseX = mix(uLogical.x + 24.0, -24.0, prog);
+  float baseY = uSunCfg.y * uLogical.y + sin(prog * 6.283) * 4.0 - 2.0;
+  float hit = 0.0;
+  for (int i = 0; i < 4; i++) {
+    float fi = float(i);
+    vec2 bp = floor(vec2(
+      baseX + fi * 7.5 + sin(fi * 2.7) * 3.0,
+      baseY + (fi - 1.5) * 4.2 + sin(uTime * 2.0 + fi * 1.9) * 1.5
+    ));
+    vec2 d = ip - bp;
+    if (abs(d.x) <= 2.0 && abs(d.y) <= 1.0) {
+      float flap = step(0.5, fract(uTime * 3.2 + fi * 0.27));
+      // 展翅 'v' 与平翅 '-' 2 帧像素动画
+      bool body = (d.x == 0.0 && d.y == 0.0);
+      bool wing = (abs(d.x) == 1.0 && d.y == (flap > 0.5 ? -1.0 : 0.0))
+               || (abs(d.x) == 2.0 && d.y == (flap > 0.5 ? -1.0 : 1.0));
+      if (body || wing) hit = 1.0;
+    }
   }
-  return (coreCol * softDisc * (1.22 - heavyMist * 0.48) + uSunCol * (halo * 0.72 + rays)) * aboveSea;
+  return hit * step(pix.y, horizonPx - 6.0);
+}
+
+// 硬边横长分层像素云带（两层不同视差速度，从日月前缓缓飘过）
+vec4 pixelClouds(vec2 pix, float horizonPx) {
+  if (pix.y >= horizonPx - 3.0) return vec4(0.0);
+  vec2 ip = floor(pix);
+  // 远层慢云 + 近层稍快细云条（像月夜海港参考视频那样横贯日月前！）
+  float wx1 = ip.x + uWorldX * 0.08 + uTime * (1.8 + uWind * 2.4);
+  float wx2 = ip.x + uWorldX * 0.16 + uTime * (3.6 + uWind * 4.0);
+
+  // 云层 1：高空横长条云
+  float band1 = exp(-pow((ip.y - horizonPx * 0.26) / (horizonPx * 0.14), 2.0));
+  float n1 = fbm(vec2(wx1 * 0.022, ip.y * 0.13));
+  float c1 = step(0.57, n1 * 0.78 + band1 * 0.34);
+
+  // 云层 2：中低空掠过日月的细长云缕
+  float band2 = exp(-pow((ip.y - uSunCfg.y * uLogical.y - 3.0) / (horizonPx * 0.10), 2.0));
+  float n2 = fbm(vec2(wx2 * 0.030 + 19.3, ip.y * 0.22 + 7.1));
+  float c2 = step(0.60, n2 * 0.76 + band2 * 0.38);
+
+  float cloud = max(c1 * 0.65, c2);
+  if (cloud < 0.05) return vec4(0.0);
+  // 云顶微亮、云底略暗的 2 档像素云色阶
+  float hi = step(0.66, max(n1 * 0.78 + band1 * 0.34, n2 * 0.76 + band2 * 0.38));
+  vec3 cCol = mix(uSkyMid * 0.78 + uCloudLo * 0.4, uSkyLow * 0.55 + uCloudHi * 0.65, hi);
+  return vec4(cCol, cloud * (0.45 + 0.35 * c2));
 }
 
 // 极稀疏远海淡墨仙岛（大部分航程虚无海天一色）
@@ -710,188 +774,183 @@ vec2 computeWaveSlope(vec2 seaPos, float t, float amp) {
   return s * (0.45 + 0.55 * amp);
 }
 
-// 渲染天空背景（同时用于天空本体与远海海天一线反射）
-vec3 evalSky(vec2 suv, float horizonN, float aspect, out float mistDrift) {
-  float cloudSpd = (0.006 + 0.010 * uWind);
-  float cx = suv.x * aspect;
-  float cyScale = mix(5.8, 3.2, uEnvB.y);
-  vec2 cloudUV1 = vec2(cx * 2.1 + uWorldX * 0.00045 - uTime * cloudSpd, suv.y * cyScale);
-  vec2 cloudUV2 = vec2(cx * 4.2 + uWorldX * 0.00085 - uTime * cloudSpd * 1.8, suv.y * (cyScale * 1.65) + 3.7);
-  float cloudBase = fbm(cloudUV1);
-  float cloudDetail = fbm(cloudUV2);
-  float cloudLayer = cloudBase * 0.68 + cloudDetail * 0.32;
-  float cloudSilver = smoothstep(0.46, 0.78, cloudLayer) * smoothstep(horizonN + 0.01, 0.08, suv.y);
-  float cloudUnder = smoothstep(0.32, 0.64, cloudBase) * smoothstep(0.14, 0.62, suv.y) * smoothstep(horizonN + 0.04, 0.54, suv.y);
+// 渲染限色像素天空（6 阶 Bayer 抖动色带 + 像素繁星 + 3 阶像素日月 + 硬边横移像素云 + 掠月飞鸟）
+vec3 evalSky(vec2 suv, vec2 pix, float horizonN) {
+  float yt = sat(pix.y / max(1.0, uHorizonPx));
+  float t1 = ditherStep(smoothstep(0.0, 0.58, yt), 5.0, pix);
+  float t2 = ditherStep(smoothstep(0.46, 1.0, yt), 5.0, pix);
+  vec3 bg = mix(uSkyTop, uSkyMid, t1);
+  bg = mix(bg, uSkyLow, t2);
 
-  float windShear = fbm(vec2((cx + suv.y * 0.36) * 4.8 - uTime * 0.08, suv.y * 2.2));
-  float rainVeil = smoothstep(0.50, 0.82, windShear) * smoothstep(horizonN + 0.04, 0.24, suv.y) * 0.055 * uEnvB.y;
+  bg += starField(pix, uHorizonPx);
+  vec4 cel = pixelCelestial(pix, uHorizonPx);
+  bg = cel.a > 0.5 ? cel.rgb : (bg + cel.rgb); // 实心像素日月盘 + 通透加法光圈
 
-  vec3 bg = mix(uSkyTop, uSkyMid, smoothstep(0.0, horizonN * 0.56, suv.y));
-  bg = mix(bg, uSkyLow, smoothstep(horizonN * 0.50, horizonN, suv.y));
+  // 硬边像素云带飘过日月前方
+  vec4 cld = pixelClouds(pix, uHorizonPx);
+  bg = mix(bg, cld.rgb + vec3(0.14, 0.22, 0.34) * uFlash, cld.a);
 
-  bg += starField(suv, horizonN) * (1.0 - cloudSilver * 0.65);
-  bg += celestialAndSunRays(suv, horizonN, cloudSilver);
-
-  float boltCloudGlow = exp(-abs(suv.x - uBoltX) * 2.6) * smoothstep(horizonN, 0.08, suv.y);
-  float sunCloudBoost = (uSunCfg.z > 0.002) ? exp(-abs(suv.x - uSunCfg.x) * 2.0) * (0.55 + 0.35 * uSunGlow) : 0.0;
-  bg += uCloudHi * cloudSilver * (0.85 + sunCloudBoost + uFlash * (3.2 + boltCloudGlow * 4.5));
-  bg -= uCloudLo * cloudUnder * (1.0 - uFlash * 0.6);
-  bg += vec3(0.10, 0.15, 0.22) * rainVeil * (1.0 + uFlash * 2.2);
-
-  mistDrift = fbm(vec2(cx * 3.0 + uWorldX * 0.0012 - uTime * (0.018 + 0.022 * uWind), suv.y * 10.0));
-  float lowMist = exp(-abs(suv.y - horizonN) / (0.045 + uEnvA.w * 0.036)) * (0.62 + 0.48 * mistDrift);
-  vec3 mistTone = uMistCol + vec3(0.09, 0.13, 0.20) * uFlash;
-  bg = mix(bg, mistTone, sat(lowMist * uEnvA.w));
+  // 掠过日月前方的像素飞鸟剪影
+  float bird = pixelBirds(pix, uHorizonPx);
+  if (bird > 0.5) {
+    bg = mix(uSkyTop * 0.45, vec3(0.04, 0.06, 0.10), 0.75);
+  }
   return bg;
 }
 
 vec3 renderScene(vec2 suv, vec2 fragPx) {
-  vec2 pix = suv * uLogical;
+  vec2 pix = floor(suv * uLogical) + 0.5;
   float aspect = uRes.x / max(1.0, uRes.y);
   float horizonN = uHorizonPx / uLogical.y;
-  float flicker = 0.90 + 0.10 * sin(uTime * 13.7) + 0.05 * sin(uTime * 23.1);
+  float flicker = 0.90 + 0.10 * sin(uTime * 12.0);
   vec2 fireP = boatUVToWorld(vec2(0.029, 0.660));
+  float effHorizonPx = floor(uHorizonPx);
 
-  // 微起伏真实远海海平线轮廓（打破呆板一刀切直线！）
-  float horizonWave = (vnoise(vec2(pix.x * 0.042 + uWorldX * 0.014, uTime * 0.45)) - 0.5) * (1.0 + 1.4 * uEnvB.z);
-  float effHorizonPx = uHorizonPx + horizonWave;
-
-  float mistDrift;
-  vec3 bg = evalSky(suv, horizonN, aspect, mistDrift);
+  vec3 bg = evalSky(suv, pix, horizonN);
   vec3 mistTone = uMistCol + vec3(0.09, 0.13, 0.20) * uFlash;
 
   // 极稀疏淡墨远岛
   float isl = distantIsland(pix);
-  if (isl > 0.01) {
-    vec3 islCol = mix(uWaterFar * 0.72, mistTone, 0.48 + 0.35 * uEnvA.w);
-    bg = mix(bg, islCol, isl * (0.48 - 0.18 * uEnvB.y));
+  if (isl > 0.5) {
+    vec3 islCol = mix(uWaterFar * 0.65, uSkyLow * 0.55, 0.45);
+    bg = mix(bg, islCol, 0.62);
   }
 
-  // 船首孤灯在夜间空气中的暖橙辉光（白昼严格为 0！）
-  float dFire = length(pix - fireP);
+  // 夜间船首孤灯的克制阶梯暖光晕（对齐像素网格）
+  float dFire = length(floor(pix) - floor(fireP));
   float lamp = uEnvA.x;
-  vec3 warmGlow = (vec3(1.0, 0.50, 0.15) * exp(-dFire / 16.0) * 0.46
-                + vec3(0.86, 0.40, 0.11) * exp(-dFire / 48.0) * 0.18) * flicker * lamp;
+  float glowStep = ditherStep(exp(-dFire / 17.0), 4.0, pix);
+  vec3 warmGlow = vec3(0.95, 0.48, 0.14) * glowStep * 0.34 * flicker * lamp;
 
   vec3 col = bg;
 
   if (pix.y < effHorizonPx) {
-    col += warmGlow * 0.42;
+    col += warmGlow * 0.5;
     vec4 vesselPx = shadeVessel(pix, fireP, flicker, true);
     col = mix(col, vesselPx.rgb, vesselPx.a);
-    col += warmGlow * 0.58;
+    col += warmGlow * 0.4;
     col += fractalLightning(suv, horizonN);
   } else {
-    // === 物理透视海面 + 菲涅尔海天一线 + 多向碎金鳞波（彻底告别 3 条色素带！）===
-    float wd = max(0.0, pix.y - effHorizonPx);
-    float seaH = max(12.0, uLogical.y - uHorizonPx);
+    // === 水平短横线像素波光海面（吸收月夜海港参考视频：远密近疏、随波闪烁、破浪白沫！）===
+    float wd = max(0.0, floor(pix.y - effHorizonPx));
+    float seaH = max(12.0, uLogical.y - effHorizonPx);
     float dn = sat(wd / seaH);
 
-    // 真实透视投影海面坐标：远海压缩绵密、近海阔大舒展
-    float zDist = 1.0 / (dn + 0.052);
-    float worldSeaX = (suv.x - 0.5) * aspect * zDist * 1.15 + uWorldX * 0.018;
-    vec2 seaPos = vec2(worldSeaX, zDist * 0.52);
+    // 1. 限色 5 阶 Bayer 抖动深海基底（告别平滑渐变）
+    float seaBand = ditherStep(pow(dn, 0.78), 5.0, pix);
+    vec3 waterCol = mix(uWaterFar, uWaterNear, seaBand);
 
-    vec2 slope = computeWaveSlope(seaPos, uTime * (0.75 + 0.45 * uEnvB.z), uEnvB.z);
-    vec3 waterN = normalize(vec3(slope.x, 1.0, slope.y));
+    // 极远海天交界 1px 亮银/晨金细线
+    if (wd < 1.0) {
+      waterCol = mix(waterCol, mix(uSkyLow, uCrestCol, 0.5), 0.55);
+    }
 
-    // 1. 菲涅尔海天融合：极远海掠射角反射高达 92% 天际霞光，形成浩瀚海天一线！
-    float fresnel = mix(0.16, 0.94, pow(1.0 - dn, 2.6));
-    float reflSkyY = sat(horizonN - (0.02 + dn * 0.36) + slope.y * 0.04);
-    vec3 skyReflCol = mix(uSkyLow, uSkyMid, smoothstep(horizonN, horizonN * 0.42, reflSkyY));
-    skyReflCol += uSunCol * exp(-abs(suv.x - uSunCfg.x) * 3.0) * (0.28 + 0.25 * uSunGlow) * (uSunCfg.z > 0.002 ? 1.0 : 0.0);
-    skyReflCol += vec3(0.16, 0.24, 0.36) * uFlash;
-
-    vec3 deepSea = mix(uWaterFar, uWaterNear, pow(dn, 0.72));
-    vec3 waterCol = mix(deepSea, skyReflCol, fresnel * 0.78);
-
-    // 海浪迎光/背光立体明暗（浪谷深沉、浪背映天光，立体波涛感瞬间浮现！）
-    float waveFace = sat(0.5 + slope.y * 1.45);
-    waterCol *= mix(0.76, 1.18, waveFace);
-
-    // 海天一线极远亮带（微颤银金线，勾出苍溟天际的浩瀚空间感）
-    float horizonLine = exp(-dn * 26.0) * (0.45 + 0.55 * vnoise(vec2(worldSeaX * 0.8, uTime * 0.6)));
-    vec3 horizonGlowCol = mix(uMistCol * 1.15, uSunCol * 0.85, 0.35 * uSunGlow);
-    waterCol += horizonGlowCol * horizonLine * (0.22 + 0.25 * uSunGlow + 0.22 * uFlash);
-
-    // 2. 船体与独立道士的灵动破碎水面倒影（随四态姿态实时同步！）
-    float reflY = effHorizonPx - wd * 0.92 + slope.y * (1.6 + dn * 5.2);
-    vec2 reflP = vec2(pix.x + slope.x * (2.5 + dn * 9.5), reflY);
+    // 2. 离散行级破碎船体与道士倒影（按行整像素水平错位，清晰不糊！）
+    float rowWave = sin(wd * 0.55 - uTime * 3.8 + uWorldX * 0.04)
+                  + 0.5 * sin(wd * 1.15 + uTime * 2.4);
+    float shiftPx = floor(rowWave * (0.6 + dn * 2.2) + 0.5);
+    vec2 reflP = vec2(pix.x + shiftPx, effHorizonPx - wd * 0.92);
     vec4 reflVessel = shadeVessel(reflP, fireP, flicker, false);
-    float fade = exp(-dn * 1.85);
-    waterCol = mix(waterCol, reflVessel.rgb * 0.74, reflVessel.a * fade * (0.58 + 0.32 * waveFace));
+    float reflFade = ditherStep(exp(-dn * 1.45), 4.0, pix);
+    // 奇数/波谷行略断开，呈现自然水波切碎倒影感
+    float cutRow = step(0.18, fract(wd * 0.37 + sin(uTime * 1.9 + wd * 0.4) * 0.25));
+    waterCol = mix(waterCol, reflVessel.rgb * 0.68, reflVessel.a * reflFade * (0.45 + 0.45 * cutRow));
 
-    // 3. 太阳/明月物理镜面高光：成片自然发散的千点碎金/碎银鳞波！
+    // 3. 多层视差水平短横线像素波纹（远海短而密、近海长而疏，随航行持续向左滚过！）
+    float zScale = mix(0.28, 1.0, pow(dn, 0.65)); // 透视速度与尺度
+    float speedX = uWorldX * (0.20 + 0.85 * zScale) + uTime * (4.0 + 11.0 * zScale);
+    float segLen = mix(3.0, 12.0, zScale);
+    float rowId = floor(wd);
+    float segX = floor((pix.x + speedX + hash12(vec2(rowId, 7.3)) * 29.0) / segLen);
+    float segLocal = fract((pix.x + speedX + hash12(vec2(rowId, 7.3)) * 29.0) / segLen);
+    float hSeg = hash12(vec2(segX, rowId * 1.7 + floor(uTime * 2.6 + rowId * 0.3) * 0.13));
+
+    // 基础海面暗/亮短横波纹（让整片海面有鲜活流动感）
+    float dashMask = step(0.12, segLocal) * step(segLocal, 0.86);
+    float waveSpark = step(0.64, hSeg) * dashMask;
+    float darkTrough = step(hSeg, 0.22) * dashMask;
+    waterCol = mix(waterCol, waterCol * 0.78, darkTrough * 0.65);
+    waterCol = mix(waterCol, mix(waterCol, uCrestCol, 0.32), waveSpark * (0.35 + 0.30 * dn));
+
+    // 4. 太阳/明月正下方的闪烁像素波光柱（宽窄交错的 1px 亮白/鎏金短横条！）
     if (uSunCfg.z > 0.002) {
-      vec3 viewDir = normalize(vec3((suv.x - 0.5) * aspect, 0.38 + dn * 0.45, 1.0));
-      vec3 sunDirW = normalize(vec3((uSunCfg.x - 0.5) * aspect, max(0.08, horizonN - uSunCfg.y), 1.0));
-      vec3 halfV = normalize(viewDir + sunDirW);
-      float specTight = pow(max(0.0, dot(waterN, halfV)), 56.0);
-      float specBroad = pow(max(0.0, dot(waterN, halfV)), 14.0);
-      float dxSun = abs(suv.x - uSunCfg.x);
-      float pathW = 0.032 + dn * 0.16;
-      float pathMask = exp(-dxSun * dxSun / (pathW * pathW));
-      float fogCut = 1.0 - smoothstep(0.6, 0.98, uEnvA.w) * 0.75;
-      waterCol += uSunCol * pathMask * (specTight * 1.45 + specBroad * 0.34) * exp(-dn * 0.55) * fogCut;
+      float sunX = uSunCfg.x * uLogical.x;
+      float dxSun = abs(pix.x - sunX);
+      float colW = mix(10.0, 34.0, pow(dn, 0.85)) * (0.85 + 0.35 * sin(rowId * 0.6 - uTime * 2.4));
+      float inPath = exp(-dxSun * dxSun / max(16.0, colW * colW));
+      float glintHash = hash12(vec2(floor((pix.x + speedX * 0.5) / mix(2.0, 8.0, zScale)), rowId * 3.1 + floor(uTime * 4.5) * 0.17));
+      float glint = step(1.0 - inPath * 0.82, glintHash);
+      vec3 glintCol = (uSunCfg.w > 0.5) ? vec3(0.84, 0.94, 0.98) : mix(uSunCol * 1.15, vec3(1.25, 1.05, 0.68), 0.5);
+      waterCol = mix(waterCol, glintCol, glint * (0.72 + 0.25 * (1.0 - dn)));
     }
 
-    // 4. 夜间船首孤灯落在水浪上的破碎暖橘倒影
+    // 5. 夜间船首暖橙孤灯的水平短横像素水波倒影
     if (lamp > 0.01) {
-      float reflFire = exp(-length((reflP - fireP) * vec2(0.84, 0.48)) / 24.0) * flicker * lamp;
-      waterCol += vec3(1.18, 0.52, 0.14) * reflFire * (0.35 + 0.85 * waveFace) * exp(-dn * 1.15);
+      float dxLamp = abs(pix.x - fireP.x);
+      float lampW = mix(8.0, 22.0, dn);
+      float inLamp = exp(-dxLamp * dxLamp / max(16.0, lampW * lampW)) * exp(-dn * 2.2);
+      float lHash = hash12(vec2(floor((pix.x + speedX * 0.4) / 4.0), rowId * 2.3 + floor(uTime * 5.0) * 0.19));
+      float lampDash = step(1.0 - inLamp * 0.88, lHash) * lamp * flicker;
+      waterCol = mix(waterCol, vec3(1.05, 0.56, 0.18), lampDash * 0.85);
     }
 
-    // 5. 船首破浪白沫尾迹 + 垂钓入水涟漪 + 落雨微水花
-    float bowX = boatUVToWorld(vec2(0.04, 0.86)).x;
-    float underBoat = smoothstep(uBoatRect.z * 0.54, uBoatRect.z * 0.08, abs(pix.x - uBoatRect.x));
-    float bowWake = exp(-abs(pix.x - bowX) / 16.0) * exp(-wd * 0.55);
-    float foamNoise = vnoise(vec2(pix.x * 0.24 + uWorldX * 0.14, wd * 0.35 - uTime * 2.2));
-    float hullFoam = (exp(-wd * 1.1) * underBoat + bowWake * (0.55 + 0.65 * uWind)) * smoothstep(0.36, 0.82, foamNoise);
-    waterCol += uCrestCol * hullFoam * (0.34 + 0.18 * uSunGlow);
+    // 6. 船吃水线拍舷白沫 + 船首破浪水花 + 船尾像素航迹尾浪！
+    float bowX = boatUVToWorld(vec2(0.08, 0.92)).x;
+    float sternX = boatUVToWorld(vec2(0.92, 0.92)).x;
+    float minX = min(bowX, sternX);
+    float maxX = max(bowX, sternX);
+    bool underHull = (pix.x >= minX - 2.0 && pix.x <= maxX + 2.0);
+    // 紧贴船底的 1-2px 动态白沫水线
+    if (underHull && wd <= 2.0) {
+      float fLine = step(0.32, hash12(vec2(floor((pix.x + uWorldX * 0.8 + uTime * 14.0) / 3.0), rowId)));
+      waterCol = mix(waterCol, uCrestCol, fLine * (wd < 1.0 ? 0.72 : 0.36));
+    }
+    // 船尾拖出的 V 形像素白色航迹（向船后方延伸渐散）
+    float behind = (pix.x - sternX) * uBoatFlip; // 船首朝右(flip=-1)时，船尾在左，behind > 0 表示船尾后方
+    if (behind > 0.0 && behind < 72.0) {
+      float wakeSpread = 1.5 + behind * 0.12;
+      if (wd >= 0.0 && wd <= wakeSpread + 1.5) {
+        float edgeDist = abs(wd - wakeSpread * 0.65);
+        float wNoise = hash12(vec2(floor((pix.x + uWorldX * 0.9 + uTime * 16.0) / 3.0), rowId * 2.1));
+        float wakeHit = step(edgeDist, 1.2) * step(0.38 + behind / 95.0, wNoise);
+        waterCol = mix(waterCol, uCrestCol, wakeHit * (1.0 - behind / 75.0) * 0.75);
+      }
+    }
+    // 船首破浪小水花（2-3 像素离散跃动白沫）
+    float dBow = abs(pix.x - bowX);
+    if (dBow < 9.0 && wd < 3.0) {
+      float sp = hash12(vec2(floor(pix.x * 0.5), floor(uTime * 7.0) + wd));
+      if (sp > 0.58) waterCol = mix(waterCol, uCrestCol * 1.1, 0.82);
+    }
 
-    // 垂钓浮漂入水涟漪（与鱼线入水点对齐）
+    // 垂钓浮漂入水涟漪（像素同心环）
     if (int(floor(uPose + 0.5)) == 3) {
       vec2 rodTip, scarfTmp;
       shadeTaoist(vec2(-999.0), fireP, flicker, rodTip, scarfTmp);
-      vec2 bobberP = vec2(rodTip.x - uBoatFlip * (22.0 + sin(uTime * 1.4) * 2.5), effHorizonPx + 10.0);
-      float db = length((pix - bobberP) * vec2(0.65, 1.8));
-      float ring = smoothstep(0.85, 0.15, abs(fract(db * 0.16 - uTime * 0.9) - 0.5)) * exp(-db * 0.12);
-      waterCol += uCrestCol * ring * 0.52;
-    }
-
-    // 暴雨/雨雾落水细密小水花涟漪
-    if (uEnvA.z > 0.1) {
-      vec2 rCell = floor(vec2(worldSeaX * 3.8, zDist * 1.9));
-      float rh = hash12(rCell + floor(uTime * 3.5));
-      if (rh > 0.965) {
-        vec2 rf = fract(vec2(worldSeaX * 3.8, zDist * 1.9)) - 0.5;
-        float splash = smoothstep(0.35, 0.05, abs(length(rf) - fract(uTime * 3.5 + rh) * 0.42)) * (1.0 - dn * 0.5);
-        waterCol += uCrestCol * splash * 0.24 * uEnvA.z;
-      }
+      vec2 bobberP = floor(vec2(rodTip.x - uBoatFlip * (18.0 + sin(uTime * 1.6) * 2.0), effHorizonPx + 8.0));
+      float db = length((floor(pix) - bobberP) * vec2(0.55, 1.7));
+      float ring = step(abs(fract(db * 0.16 - uTime * 0.9) - 0.5), 0.12) * step(db, 12.0);
+      waterCol = mix(waterCol, uCrestCol, ring * 0.65);
     }
 
     // 闪电倒影光柱
     if (uFlash > 0.01) {
-      float boltRefl = exp(-abs(suv.x - uBoltX) * 8.5) * uFlash * (0.45 + 0.75 * waveFace) * exp(-dn * 1.2);
-      waterCol += vec3(0.46, 0.68, 0.96) * boltRefl * 0.62;
+      float boltRefl = exp(-abs(suv.x - uBoltX) * 8.5) * uFlash * exp(-dn * 1.2);
+      waterCol += vec3(0.46, 0.68, 0.96) * boltRefl * 0.55;
     }
-
-    // 贴海浮雾柔化海平线
-    float waterMist = exp(-wd * 0.15) * (0.50 + 0.35 * mistDrift);
-    waterCol = mix(waterCol, mistTone, sat(waterMist * (0.36 + 0.28 * uEnvA.w)));
 
     col = waterCol;
   }
 
-  // 2. 电影级 3 层高分辨率细雨丝
+  // 2. 像素细雨丝（仅雨天激活）
   vec2 fireScreenPx = (fireP / uLogical) * uRes;
   fireScreenPx.y = uRes.y - fireScreenPx.y;
   float rain = fineCinemaRain(vec2(fragPx.x, uRes.y - fragPx.y), vec2(fireScreenPx.x, uRes.y - fireScreenPx.y), uTime);
   if (rain > 0.001) {
-    float nearFire = exp(-dFire / 56.0) * lamp;
+    float nearFire = exp(-dFire / 42.0) * lamp;
     vec3 baseRain = mix(vec3(0.72, 0.80, 0.82), vec3(0.54, 0.68, 0.86), uEnvB.y);
     vec3 rainCol = mix(baseRain, vec3(1.0, 0.68, 0.36), nearFire * 0.88);
-    col += rainCol * rain * (0.48 + 0.22 * uEnvB.y);
+    col += rainCol * step(0.18, rain) * (0.45 + 0.25 * uEnvB.y);
   }
 
   // 3. 雷霆闪电余晖照亮天地水汽
@@ -906,12 +965,10 @@ void main() {
 
   vec3 col = renderScene(suv, gl_FragCoord.xy);
 
-  // 自适应电影暗角 + 细腻胶片粒 + ACES 色调映射
+  // 克制暗角 + ACES 色调映射（移除物理高频噪点，保持像素画面干净清透）
   vec2 fromCenter = suv - 0.5;
-  float vig = 1.0 - dot(fromCenter, fromCenter) * (uEnvB.w + uCinematic * 0.18);
+  float vig = 1.0 - dot(fromCenter, fromCenter) * (uEnvB.w * 0.85 + uCinematic * 0.18);
   col *= sat(vig);
-  float grain = (hash12(gl_FragCoord.xy + fract(uTime * 17.0) * 100.0) - 0.5) * 0.009;
-  col += grain;
   col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
 
   frag = vec4(sat(col.r), sat(col.g), sat(col.b), 1.0);
@@ -1448,8 +1505,8 @@ const app = {
   cinematicTarget: 0,
   cinematic: 0,
   clean: false,
-  targetTheme: 'storm',
-  theme: Themes.clone('storm'),
+  targetTheme: 'night',
+  theme: Themes.clone('night'),
   arcPhase: 0.30, // 0 右侧海面初升 -> 0.5 中天 -> 1.0 左侧海面西沉
   freezeCycle: false,
   pose: 0, // 0立 1坐 2卧 3钓
@@ -1500,7 +1557,7 @@ function setTheme(key, instant) {
   app.arcPhase = p.arcPhase
   if (instant) {
     app.theme = Themes.clone(key)
-    const horizonN = app.landscape ? 0.82 : 0.795
+    const horizonN = app.landscape ? 0.74 : 0.72
     app.theme.sunPos = Themes.sunArcPos(app.arcPhase, horizonN)
   }
   syncWeatherButtons(key)
@@ -1628,7 +1685,7 @@ function tick(ms) {
   if (Math.abs(app.vx) > 2.2) app.facing = app.vx < 0 ? 1 : -1
   app.worldX += app.vx * dt
 
-  const horizonN = app.landscape ? 0.82 : 0.795
+  const horizonN = app.landscape ? 0.74 : 0.72
   const blendRate = 1 - Math.exp(-dt * 2.4)
 
   // 太阳 / 明月从右向左缓慢弧线运行（日出 → 烈日 → 日落自然无缝衔接；星夜明月亦自右缓移）
@@ -1668,13 +1725,12 @@ function tick(ms) {
   const gust = 0.5 + 0.5 * Math.sin(app.t * 0.72) * Math.sin(app.t * 1.48 + 1.1)
   app.wind = app.theme.wind * (0.78 + 0.44 * gust)
 
-  // 沉稳海浪起伏
+  // 沉稳海浪起伏（粗像素网格禁用微小连续旋转，杜绝左右扫动的像素剪切竖影！）
   const wAmp = app.theme.waveAmp
-  const swell1 = Math.sin(app.t * 1.15 + app.worldX * 0.010)
-  const swell2 = Math.sin(app.t * 1.85 - app.worldX * 0.016 + 1.4)
-  app.bobY = (swell1 * 2.1 + swell2 * 0.8) * wAmp
-  const targetPitch = (Math.cos(app.t * 1.15 + app.worldX * 0.010) * 0.030 + swell2 * 0.012) * app.facing * (0.65 + 0.35 * wAmp)
-  app.pitch += (targetPitch - app.pitch) * (1 - Math.exp(-dt * 4.2))
+  const swell1 = Math.sin(app.t * 1.35 + app.worldX * 0.012)
+  const swell2 = Math.sin(app.t * 2.15 - app.worldX * 0.018 + 1.4)
+  app.bobY = (swell1 * 1.35 + swell2 * 0.55) * wAmp
+  app.pitch = 0
 
   // 暴雨双闪雷霆
   if (!app.freezeBolt) {
@@ -1702,7 +1758,7 @@ function tick(ms) {
   const boatW = BOAT_ART_W
   const boatH = boatW * BOAT_ASPECT
   const boatX = Math.round(logW * (app.landscape ? (0.40 + app.cinematic * 0.03) : (0.46 - app.cinematic * 0.03)))
-  const boatY = Math.round(horizonPx - boatH * 0.5 + 3 + app.bobY)
+  const boatY = Math.round(horizonPx - boatH * 0.5 + 4 + Math.round(app.bobY))
 
   StormGL.render({
     logW,
@@ -1739,10 +1795,10 @@ async function boot() {
   bindUI()
   const qs = new URLSearchParams(location.search)
   applyOrientation(qs.get('orient') === 'landscape', true)
-  setTheme(qs.get('weather') || 'storm', true)
+  setTheme(qs.get('weather') || 'night', true)
   if (qs.get('phase')) {
     app.arcPhase = parseFloat(qs.get('phase'))
-    app.theme.sunPos = Themes.sunArcPos(app.arcPhase, app.landscape ? 0.82 : 0.795)
+    app.theme.sunPos = Themes.sunArcPos(app.arcPhase, app.landscape ? 0.74 : 0.72)
   }
   if (qs.get('freeze') === '1') app.freezeCycle = true
   if (qs.get('pose') && qs.get('pose') in POSE_MAP) setPose(POSE_MAP[qs.get('pose')])

@@ -20,8 +20,8 @@ const app = {
   cinematicTarget: 0,
   cinematic: 0,
   clean: false,
-  targetTheme: 'storm',
-  theme: Themes.clone('storm'),
+  targetTheme: 'night',
+  theme: Themes.clone('night'),
   arcPhase: 0.30, // 0 右侧海面初升 -> 0.5 中天 -> 1.0 左侧海面西沉
   freezeCycle: false,
   pose: 0, // 0立 1坐 2卧 3钓
@@ -72,7 +72,7 @@ function setTheme(key, instant) {
   app.arcPhase = p.arcPhase
   if (instant) {
     app.theme = Themes.clone(key)
-    const horizonN = app.landscape ? 0.82 : 0.795
+    const horizonN = app.landscape ? 0.74 : 0.72
     app.theme.sunPos = Themes.sunArcPos(app.arcPhase, horizonN)
   }
   syncWeatherButtons(key)
@@ -200,7 +200,7 @@ function tick(ms) {
   if (Math.abs(app.vx) > 2.2) app.facing = app.vx < 0 ? 1 : -1
   app.worldX += app.vx * dt
 
-  const horizonN = app.landscape ? 0.82 : 0.795
+  const horizonN = app.landscape ? 0.74 : 0.72
   const blendRate = 1 - Math.exp(-dt * 2.4)
 
   // 太阳 / 明月从右向左缓慢弧线运行（日出 → 烈日 → 日落自然无缝衔接；星夜明月亦自右缓移）
@@ -240,13 +240,12 @@ function tick(ms) {
   const gust = 0.5 + 0.5 * Math.sin(app.t * 0.72) * Math.sin(app.t * 1.48 + 1.1)
   app.wind = app.theme.wind * (0.78 + 0.44 * gust)
 
-  // 沉稳海浪起伏
+  // 沉稳海浪起伏（粗像素网格禁用微小连续旋转，杜绝左右扫动的像素剪切竖影！）
   const wAmp = app.theme.waveAmp
-  const swell1 = Math.sin(app.t * 1.15 + app.worldX * 0.010)
-  const swell2 = Math.sin(app.t * 1.85 - app.worldX * 0.016 + 1.4)
-  app.bobY = (swell1 * 2.1 + swell2 * 0.8) * wAmp
-  const targetPitch = (Math.cos(app.t * 1.15 + app.worldX * 0.010) * 0.030 + swell2 * 0.012) * app.facing * (0.65 + 0.35 * wAmp)
-  app.pitch += (targetPitch - app.pitch) * (1 - Math.exp(-dt * 4.2))
+  const swell1 = Math.sin(app.t * 1.35 + app.worldX * 0.012)
+  const swell2 = Math.sin(app.t * 2.15 - app.worldX * 0.018 + 1.4)
+  app.bobY = (swell1 * 1.35 + swell2 * 0.55) * wAmp
+  app.pitch = 0
 
   // 暴雨双闪雷霆
   if (!app.freezeBolt) {
@@ -274,7 +273,7 @@ function tick(ms) {
   const boatW = BOAT_ART_W
   const boatH = boatW * BOAT_ASPECT
   const boatX = Math.round(logW * (app.landscape ? (0.40 + app.cinematic * 0.03) : (0.46 - app.cinematic * 0.03)))
-  const boatY = Math.round(horizonPx - boatH * 0.5 + 3 + app.bobY)
+  const boatY = Math.round(horizonPx - boatH * 0.5 + 4 + Math.round(app.bobY))
 
   StormGL.render({
     logW,
@@ -311,10 +310,10 @@ async function boot() {
   bindUI()
   const qs = new URLSearchParams(location.search)
   applyOrientation(qs.get('orient') === 'landscape', true)
-  setTheme(qs.get('weather') || 'storm', true)
+  setTheme(qs.get('weather') || 'night', true)
   if (qs.get('phase')) {
     app.arcPhase = parseFloat(qs.get('phase'))
-    app.theme.sunPos = Themes.sunArcPos(app.arcPhase, app.landscape ? 0.82 : 0.795)
+    app.theme.sunPos = Themes.sunArcPos(app.arcPhase, app.landscape ? 0.74 : 0.72)
   }
   if (qs.get('freeze') === '1') app.freezeCycle = true
   if (qs.get('pose') && qs.get('pose') in POSE_MAP) setPose(POSE_MAP[qs.get('pose')])
