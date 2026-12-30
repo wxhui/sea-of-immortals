@@ -118,6 +118,7 @@ const StormGL = (() => {
     gl.uniform1f(U.uCinematic, p.cinematic)
     gl.uniform1f(U.uWind, p.wind)
     gl.uniform1f(U.uPose, p.pose)
+    gl.uniform1f(U.uDive, p.dive || 0)
 
     const th = p.theme
     v3('uSkyTop', th.skyTop)
@@ -138,7 +139,23 @@ const StormGL = (() => {
     gl.uniform1f(U.uSunGlow, th.sunGlow || 0)
 
     gl.drawArrays(gl.TRIANGLES, 0, 3)
-    pass.present(L, cv.width, cv.height)
+    // 计算高清光晕层的日月与船首灯屏幕坐标（无环带、无棋盘噪点）
+    const fireX = (p.boatX + (0.029 - 0.5) * p.boatW * p.boatFlip) / p.logW
+    const fireY = (p.boatY + (0.660 - 0.5) * p.boatH) / p.logH
+    const flicker = 0.90 + 0.10 * Math.sin(p.time * 12.0)
+    const sunHaloCol = th.isMoon > 0.5 ? [0.46, 0.68, 0.96] : th.sunCol
+    const sunHaloAmt = th.sunSize > 0.002 ? (th.isMoon > 0.5 ? 0.55 : 0.42 * (0.4 + 0.6 * (th.sunGlow || 0))) : 0
+    pass.present(L, cv.width, cv.height, {
+      sunX: th.sunPos[0],
+      sunY: th.sunPos[1],
+      sunR: th.sunSize * 1.15,
+      sunAmt: sunHaloAmt,
+      sunCol: sunHaloCol,
+      fireX,
+      fireY,
+      fireR: 0.045,
+      fireAmt: th.lamp * flicker * 0.72,
+    })
   }
 
   return { init, resize, render, layout }

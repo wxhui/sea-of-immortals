@@ -21,6 +21,8 @@ def build() -> None:
     html = (src / "page.html").read_text(encoding="utf-8")
     css = (src / "styles.css").read_text(encoding="utf-8").strip()
     frag = (src / "shaders/storm.frag").read_text(encoding="utf-8").strip()
+    underwater = (src / "shaders/underwater.glsl").read_text(encoding="utf-8").strip()
+    frag = inject(frag, "//__UNDERWATER__", underwater)
     upfrag = (src / "shaders/upscale.frag").read_text(encoding="utf-8").strip()
 
     js_order = ["themes.js", "pixelpass.js", "stormgl.js", "main.js"]

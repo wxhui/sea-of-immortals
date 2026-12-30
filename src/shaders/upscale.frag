@@ -1,12 +1,16 @@
 #version 300 es
 precision highp float;
 
-// 统一像素网格放大：整数倍时为严格最近邻；运镜过渡的非整数倍时用"锐利双线性"只柔化 1 个物理像素宽的格缝
-uniform sampler2D uArt;   // 低分辨率美术帧（LINEAR 过滤）
-uniform vec2 uArtSize;    // 实际使用的美术像素尺寸
-uniform vec2 uTexSize;    // 帧缓冲纹理分配尺寸
-uniform vec2 uOffset;     // 居中裁切偏移（物理像素）
-uniform float uScale;     // 1 美术像素 = uScale 物理像素
+// 统一像素网格放大 + 高清柔和大气光晕层（彻底告别像素层同心硬环与棋盘噪点！）
+uniform sampler2D uArt;      // 低分辨率美术帧（LINEAR 过滤）
+uniform vec2 uArtSize;       // 实际使用的美术像素尺寸
+uniform vec2 uTexSize;       // 帧缓冲纹理分配尺寸
+uniform vec2 uOffset;        // 居中裁切偏移（物理像素）
+uniform float uScale;        // 1 美术像素 = uScale 物理像素
+uniform vec2 uRes;           // 屏幕物理分辨率
+uniform vec4 uSunHalo;       // xy: 日月屏幕 UV(top=0), z: 半径, w: 强度
+uniform vec3 uSunHaloCol;    // 日月光晕色
+uniform vec4 uFireHalo;      // xy: 船灯屏幕 UV(top=0), z: 半径, w: 强度
 
 out vec4 frag;
 
@@ -15,5 +19,30 @@ void main() {
   vec2 i = floor(p);
   vec2 f = clamp((fract(p) - 0.5) * uScale + 0.5, 0.0, 1.0);
   vec2 texel = clamp(i + 0.5 + f, vec2(0.5), uArtSize - 0.5);
-  frag = vec4(texture(uArt, texel / uTexSize).rgb, 1.0);
+  vec3 col = texture(uArt, texel / uTexSize).rgb;
+
+  // 高清细腻大气柔光（只在物理像素层叠加，完全无环带、无棋盘噪点）
+  vec2 suv = gl_FragCoord.xy / uRes;
+  suv.y = 1.0 - suv.y;
+  float aspect = uRes.x / max(1.0, uRes.y);
+
+  if (uSunHalo.w > 0.005) {
+    vec2 ds = suv - uSunHalo.xy;
+    ds.x *= aspect;
+    float d = length(ds);
+    float r = max(0.02, uSunHalo.z);
+    float g = exp(-d / (r * 1.6)) * 0.24 + exp(-d / (r * 4.5)) * 0.11;
+    col += uSunHaloCol * g * uSunHalo.w;
+  }
+
+  if (uFireHalo.w > 0.005) {
+    vec2 df = suv - uFireHalo.xy;
+    df.x *= aspect;
+    float d = length(df);
+    float r = max(0.02, uFireHalo.z);
+    float g = exp(-d / (r * 1.1)) * 0.34 + exp(-d / (r * 3.0)) * 0.14;
+    col += vec3(1.0, 0.52, 0.16) * g * uFireHalo.w;
+  }
+
+  frag = vec4(clamp(col, 0.0, 1.0), 1.0);
 }

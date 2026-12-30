@@ -25,6 +25,7 @@ const app = {
   arcPhase: 0.30, // 0 右侧海面初升 -> 0.5 中天 -> 1.0 左侧海面西沉
   freezeCycle: false,
   pose: 0, // 0立 1坐 2卧 3钓
+  dive: 0, // 0=常态天海, 1=垂钓下摇海底剖面
   wind: 0.9,
   flash: 0,
   boltArc: 0,
@@ -200,7 +201,12 @@ function tick(ms) {
   if (Math.abs(app.vx) > 2.2) app.facing = app.vx < 0 ? 1 : -1
   app.worldX += app.vx * dt
 
-  const horizonN = app.landscape ? 0.72 : 0.70
+  // 垂钓姿态平滑下摇镜头展开沧溟海底剖面（上方 36% 孤舟水面，下方 64% 海底世界）
+  const diveTarget = app.pose === 3 ? 1 : 0
+  app.dive += (diveTarget - app.dive) * (1 - Math.exp(-dt * 3.2))
+  const baseHorizonN = app.landscape ? 0.72 : 0.70
+  const diveHorizonN = app.landscape ? 0.40 : 0.36
+  const horizonN = baseHorizonN + (diveHorizonN - baseHorizonN) * app.dive
   const blendRate = 1 - Math.exp(-dt * 2.4)
 
   // 太阳 / 明月从右向左缓慢弧线运行（日出 → 烈日 → 日落自然无缝衔接；星夜明月亦自右缓移）
@@ -295,6 +301,7 @@ function tick(ms) {
     cinematic: app.cinematic,
     wind: app.wind,
     pose: app.pose,
+    dive: app.dive,
     theme: app.theme,
   })
 
@@ -317,7 +324,10 @@ async function boot() {
     app.theme.sunPos = Themes.sunArcPos(app.arcPhase, app.landscape ? 0.74 : 0.72)
   }
   if (qs.get('freeze') === '1') app.freezeCycle = true
-  if (qs.get('pose') && qs.get('pose') in POSE_MAP) setPose(POSE_MAP[qs.get('pose')])
+  if (qs.get('pose') && qs.get('pose') in POSE_MAP) {
+    setPose(POSE_MAP[qs.get('pose')])
+    if (app.pose === 3) app.dive = 1
+  }
   if (qs.get('view') === 'wide') {
     toggleCinematic()
     app.cinematic = 1

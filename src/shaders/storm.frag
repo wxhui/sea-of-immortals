@@ -23,6 +23,7 @@ uniform float uBoltSeed;
 uniform float uCinematic;
 uniform float uWind;           // 实时风力 + 阵风 (0.2..1.4)
 uniform float uPose;           // 0=立, 1=坐, 2=卧, 3=钓
+uniform float uDive;           // 0=常态天海, 1=垂钓下摇海底剖面
 
 // 六大天象实时插值光色参数
 uniform vec3 uSkyTop;
@@ -364,29 +365,21 @@ vec3 starField(vec2 pix, float horizonPx) {
   return tint * star * 1.25 * starsAmt * skyMask;
 }
 
-// 纯像素同心色阶日月（实心像素盘 + 2 阶加法色阶光圈，自然透亮不发紫！）
+// 干净实心像素日月盘（柔和大气光晕移至高清合成层，彻底告别粗糙同心光带！）
 vec4 pixelCelestial(vec2 pix, float horizonPx) {
   float radN = uSunCfg.z;
   if (radN < 0.002 || pix.y >= horizonPx + 1.0) return vec4(0.0);
   vec2 center = floor(uSunCfg.xy * uLogical);
-  float radPx = max(6.0, radN * uLogical.y * 1.08);
+  float radPx = max(6.0, radN * uLogical.y * 1.06);
   vec2 d = floor(pix) - center;
   float dist = length(d);
+  if (dist >= radPx) return vec4(0.0);
 
   if (uSunCfg.w > 0.5) {
-    if (dist < radPx) {
-      float mare = step(0.56, vnoise(d * 0.24 + vec2(3.1, 1.7)));
-      return vec4(mix(vec3(0.96, 0.98, 0.90), vec3(0.76, 0.85, 0.84), mare * 0.42), 1.0);
-    }
-    if (dist < radPx * 1.42) return vec4(vec3(0.16, 0.26, 0.38), 0.0);
-    if (dist < radPx * 1.98) return vec4(vec3(0.06, 0.11, 0.19), 0.0);
-    return vec4(0.0);
+    float mare = step(0.56, vnoise(d * 0.24 + vec2(3.1, 1.7)));
+    return vec4(mix(vec3(0.96, 0.98, 0.90), vec3(0.76, 0.85, 0.84), mare * 0.42), 1.0);
   }
-
-  if (dist < radPx) return vec4(mix(uSunCol * 1.12, vec3(1.32, 1.22, 0.96), 0.58), 1.0);
-  if (dist < radPx * 1.48) return vec4(uSunCol * 0.26, 0.0);
-  if (dist < radPx * 2.15) return vec4(uSunCol * 0.11, 0.0);
-  return vec4(0.0);
+  return vec4(mix(uSunCol * 1.12, vec3(1.32, 1.22, 0.96), 0.58), 1.0);
 }
 
 // 定期掠过日月前方的像素飞鸟群（3-4 只 3px 振翅剪影鸟）
@@ -595,6 +588,8 @@ vec3 evalSky(vec2 suv, vec2 pix, float horizonN) {
   return bg;
 }
 
+//__UNDERWATER__
+
 // 船底吃水线处的起伏 2D 像素前景海浪轮廓（随航行滚过，浪峰吞没船底、浪谷露红舷！）
 float hullWaveOffset(float x) {
   float w1 = sin((x + uWorldX * 0.62) * 0.095 + uTime * 2.55) * 1.85;
@@ -620,16 +615,21 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
     bg = mix(bg, islCol, 0.62);
   }
 
-  // 夜间船首孤灯的克制阶梯暖光晕
+  // 像素层不再画粗糙棋盘格大灯晕（柔和光晕已移至高清合成层）
   float dFire = length(floor(pix) - floor(fireP));
   float lamp = uEnvA.x;
-  float glowStep = ditherStep(exp(-dFire / 17.0), 4.0, pix);
-  vec3 warmGlow = vec3(0.95, 0.48, 0.14) * glowStep * 0.34 * flicker * lamp;
-
   vec3 col = bg;
 
-  // 先渲染全海面（包括船背后的远海波光与船前方的起伏近海波光）
+  // 先渲染全海面（常态为波光倒影；垂钓下摇 uDive > 0.02 时在吃水线下方展开沧溟海底剖面！）
   if (pix.y >= effHorizonPx) {
+    if (uDive > 0.02 && pix.y >= waterlineY) {
+      vec2 rodBase, rodTip, scarfTmp;
+      shadeTaoist(vec2(-999.0), fireP, flicker, rodBase, rodTip, scarfTmp);
+      float lureX = rodTip.x - uBoatFlip * (14.0 + sin(uTime * 1.4) * 1.5);
+      float lureY = mix(waterlineY + 20.0, uLogical.y - 44.0, 0.58);
+      vec3 uwCol = renderUnderwater(pix, waterlineY, vec2(lureX, lureY), uDive);
+      col = uwCol;
+    } else {
     float wd = max(0.0, floor(pix.y - effHorizonPx));
     float seaH = max(12.0, uLogical.y - effHorizonPx);
     float dn = sat(wd / seaH);
@@ -705,14 +705,13 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
     }
 
     col = waterCol;
+    }
   }
 
   // 7. 船体与道士绘制在“起伏前景浪脊”上方：浪峰高于吃水线时自然遮挡船底！
   if (pix.y < waterlineY) {
-    col += warmGlow * 0.45;
     vec4 vesselPx = shadeVessel(pix, fireP, flicker, true);
     col = mix(col, vesselPx.rgb, vesselPx.a);
-    col += warmGlow * 0.35;
   }
 
   // 8. 船底起伏像素浪脊线 + 拍舷白沫 + 船首破浪飞沫 + 船尾 V 形起伏航迹！
