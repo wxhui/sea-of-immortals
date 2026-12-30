@@ -1,0 +1,11 @@
+Create a masterpiece indie-game pixel art sprite of an ancient sunken Chinese wooden junk shipwreck resting tilted on a rocky seabed flanked by vibrant coral clusters, strict 2D side-profile view, isolated on a 100% solid flat pure magenta background (#FF00FF).
+
+Style & Palette (CRITICAL — match classic deep-sea teal pixel art):
+- Authentic crisp medium-resolution pixel art (designed for ~180x110 logical pixel grid), sharp nearest-neighbor pixel clusters, ZERO painterly blur, ZERO anti-aliasing, ZERO water background, ZERO sky, ZERO light rays, ZERO bubbles.
+- STRICT LIMITED DEEP-SEA PALETTE: the sunken shipwreck hull, broken ribs, tilted masts, tattered rigging, and seabed rocks MUST use 5-6 shades of deep ocean teal-blue and slate cyan (#081b2c, #0e324a, #194d66, #2b7488, #58a8b2) with bright cyan-teal highlights along top ridges.
+- Only the small foreground coral clusters tucked at the bottom-left and bottom-right corners of the rocks use vibrant contrasting coral-red and warm orange accents (#c93232, #ee5b38, #f49342).
+
+Composition:
+- Tilted weathered ancient Chinese wooden shipwreck resting across the center-right: exposed wooden hull planks, broken open cabin hole in the middle, two leaning broken masts with cross-spars and drooping rigging ropes.
+- Rocky seabed ridge running along the bottom edge, with ornate branching coral-red/orange coral clusters anchored on the far bottom-left and far bottom-right rocks.
+- 100% solid uniform pure magenta (#FF00FF) everywhere outside the silhouette (including inside mast rigging and cabin openings). ZERO text, ZERO borders, ZERO water gradient.

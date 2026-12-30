@@ -1,0 +1,11 @@
+Create a clean 2D indie-game pixel art sprite sheet with TWO iconic deep-sea creatures arranged cleanly one above the other (top half and bottom half) with generous empty space between them, strict 100% flat side-profile view, on a 100% solid flat pure magenta background (#FF00FF).
+
+Style & Palette (CRITICAL — match deep-sea teal pixel art):
+- Authentic crisp pixel art clusters (no blur, no anti-aliasing, no water background, no bubbles, no light rays, no text, no dividing lines).
+- STRICT LIMITED DEEP-SEA TEAL PALETTE: deep navy-teal body (#071a2b, #0e334d, #1c5770, #338396) with crisp pale-cyan / ice-white spot & ridge highlights (#7ed6d8, #c4f5ef).
+
+Exact vertical layout:
+- TOP HALF (facing LEFT): A majestic massive whale-shark / mythical deep-sea Kun leviathan in sleek side profile, wide slightly open mouth, tall dorsal fin, graceful sweeping pectoral fin and crescent tail fin, back covered in intricate crisp pale-cyan/white pixel spots and stripes.
+- BOTTOM HALF (facing RIGHT): A graceful large ancient sea turtle (Xuan-Gui) swimming in side profile with extended front flippers, patterned hexagonal carapace shell with crisp cyan-teal ridge highlights.
+
+Strict background rule: 100% uniform solid pure magenta (#FF00FF) everywhere outside the two creatures. ZERO water, ZERO shadows, ZERO borders.

@@ -5,8 +5,10 @@ precision highp float;
 uniform sampler2D uAlbedo;     // 300x201 空甲板精雕古舟
 uniform sampler2D uNormal;     // 300x201 古舟法线
 uniform sampler2D uEmissive;   // 300x201 古舟自发光遮罩
-uniform sampler2D uTaoistAlb;  // 256x64 独立道士四态精灵 (0立 1坐 2卧 3钓)
-uniform sampler2D uTaoistNrm;  // 256x64 道士法线
+uniform sampler2D uTaoistAlb;  // 128x32 独立道士四态精灵 (0立 1坐 2卧 3钓)
+uniform sampler2D uTaoistNrm;  // 128x32 道士法线
+uniform sampler2D uUwWreck;    // 172x111 海底古沉船与礁石红珊瑚精灵
+uniform sampler2D uUwCreatures;// 144x104 海底巨鲲(上)与玄龟(下)两格精灵表
 
 uniform vec2 uRes;
 uniform vec2 uLogical;
