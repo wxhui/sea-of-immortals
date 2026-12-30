@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 2,
+  "provider": "gemini",
+  "kind": "image",
+  "route": "rest",
+  "apiBase": "https://generativelanguage.googleapis.com/v1beta",
+  "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent",
+  "requestedModel": "gemini-nano-banana-3",
+  "options": {
+    "model": "gemini-nano-banana-3",
+    "generationConfig": {
+      "responseModalities": [
+        "IMAGE"
+      ],
+      "imageConfig": {
+        "aspectRatio": "3:2",
+        "imageSize": "2K"
+      }
+    }
+  },
+  "promptSha256": "242c45b90917f7063aed895ddb6d0d0a0d03480bc6bd1e8efeea0c40cae8b43d",
+  "references": [],
+  "lastFrame": null,
+  "keyEnv": "GOOGLE_API_KEY or GEMINI_API_KEY",
+  "paidRequests": 1,
+  "automaticPostRetries": 0,
+  "outDir": "/Users/wangxiaohui/Documents/AI/project/little/sea-of-immortals/assets/raw/uw_turtle_anim_gen",
+  "execution": "execute",
+  "capability": {
+    "verifiedAt": "2026-12-15",
+    "docs": [
+      "https://ai.google.dev/gemini-api/docs/generate-content/image-generation"
+    ],
+    "async": false
+  },
+  "pricing": {
+    "unit": "output_image",
+    "quantity": 1,
+    "qualifiers": {
+      "resolution": "2K"
+    },
+    "inputs": null,
+    "note": "thinking and text tokens are not included; input image tokens are not included"
+  },
+  "fingerprint": "6a28657d9864a0fde8d80a8ac75967e84a049e1797f8ceae16c443ed6b0e071b",
+  "estimate": {
+    "usd": null,
+    "currency": "USD",
+    "basis": "unpriced: no verified price row for gemini/gemini-nano-banana-3 output_image(resolution=2K)",
+    "pricesVersion": "2026-10-06",
+    "items": []
+  },
+  "consent": {
+    "provider": "gemini",
+    "model": "gemini-nano-banana-3",
+    "calls": 1,
+    "estimateUsd": null,
+    "apiHost": "generativelanguage.googleapis.com"
+  },
+  "status": "done",
+  "clientRequestId": "c57e4820244f42d2bd4c8e8df141c135",
+  "receipt": {
+    "startedAt": "2026-12-30T15:11:24.098Z",
+    "submittedAt": "2026-12-30T15:11:24.100Z",
+    "completedAt": "2026-12-30T15:11:44.520Z",
+    "wallMs": 20422,
+    "providerMs": 20403,
+    "attempt": 1,
+    "purpose": "3-frame pixel sea turtle swimming animation sheet",
+    "toolVersion": "generate_media/0.6.0",
+    "outcomeCode": "ok"
+  },
+  "ledger": {
+    "projectDir": "/Users/wangxiaohui/Documents/AI/project/little/sea-of-immortals",
+    "reservationId": "55239c06302744fc97d454c5e79377e9",
+    "status": "done"
+  },
+  "artifact": {
+    "path": "generated.jpg",
+    "bytes": 1185154,
+    "sha256": "e02a81ccc03f3502510c7f256183a75b59a5e03d3eed6a9d0ffbbd8818fdb2cc",
+    "size": [
+      2496,
+      1664
+    ],
+    "format": "JPEG",
+    "hasAlphaChannel": false
+  },
+  "returnedModel": "gemini-nano-banana-3",
+  "providerUsage": {
+    "input_tokens": 290,
+    "output_tokens": 1680,
+    "thought_tokens": 1671,
+    "total_tokens": 3641
+  }
+}

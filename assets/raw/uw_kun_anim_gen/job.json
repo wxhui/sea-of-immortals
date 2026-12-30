@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 2,
+  "provider": "gemini",
+  "kind": "image",
+  "route": "rest",
+  "apiBase": "https://generativelanguage.googleapis.com/v1beta",
+  "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent",
+  "requestedModel": "gemini-nano-banana-3",
+  "options": {
+    "model": "gemini-nano-banana-3",
+    "generationConfig": {
+      "responseModalities": [
+        "IMAGE"
+      ],
+      "imageConfig": {
+        "aspectRatio": "1:1",
+        "imageSize": "1K"
+      }
+    }
+  },
+  "promptSha256": "023bc980f5529d45ddc0035af3d5b93320674f354710e42ed2e71dfd5fe848fc",
+  "references": [],
+  "lastFrame": null,
+  "keyEnv": "GOOGLE_API_KEY or GEMINI_API_KEY",
+  "paidRequests": 1,
+  "automaticPostRetries": 0,
+  "outDir": "/Users/wangxiaohui/Documents/AI/project/little/sea-of-immortals/assets/raw/uw_kun_anim_gen",
+  "execution": "execute",
+  "capability": {
+    "verifiedAt": "2026-12-15",
+    "docs": [
+      "https://ai.google.dev/gemini-api/docs/generate-content/image-generation"
+    ],
+    "async": false
+  },
+  "pricing": {
+    "unit": "output_image",
+    "quantity": 1,
+    "qualifiers": {
+      "resolution": "1K"
+    },
+    "inputs": null,
+    "note": "thinking and text tokens are not included; input image tokens are not included"
+  },
+  "fingerprint": "f11fd3e9fc1ca3e785cdfcbaf96cf44da6efbff3aecb5938640dc8dc7ad71b0a",
+  "estimate": {
+    "usd": null,
+    "currency": "USD",
+    "basis": "unpriced: no verified price row for gemini/gemini-nano-banana-3 output_image(resolution=1K)",
+    "pricesVersion": "2026-10-06",
+    "items": []
+  },
+  "consent": {
+    "provider": "gemini",
+    "model": "gemini-nano-banana-3",
+    "calls": 1,
+    "estimateUsd": null,
+    "apiHost": "generativelanguage.googleapis.com"
+  },
+  "status": "done",
+  "clientRequestId": "e517a62271744ce19d403d9f5b5fc5d8",
+  "receipt": {
+    "startedAt": "2026-12-30T15:11:19.161Z",
+    "submittedAt": "2026-12-30T15:11:19.162Z",
+    "completedAt": "2026-12-30T15:11:34.093Z",
+    "wallMs": 14933,
+    "providerMs": 14905,
+    "attempt": 1,
+    "purpose": "3-frame pixel Kun swimming animation sheet",
+    "toolVersion": "generate_media/0.6.0",
+    "outcomeCode": "ok"
+  },
+  "ledger": {
+    "projectDir": "/Users/wangxiaohui/Documents/AI/project/little/sea-of-immortals",
+    "reservationId": "4ea744de3bd347109e624363438b0fb3",
+    "status": "done"
+  },
+  "artifact": {
+    "path": "generated.jpg",
+    "bytes": 528234,
+    "sha256": "f76fc379550d7e566f71553e13446c68d28090b1b017c56c73189009daf7deac",
+    "size": [
+      1024,
+      1024
+    ],
+    "format": "JPEG",
+    "hasAlphaChannel": false
+  },
+  "returnedModel": "gemini-nano-banana-3",
+  "providerUsage": {
+    "input_tokens": 353,
+    "output_tokens": 1120,
+    "thought_tokens": 1733,
+    "total_tokens": 3206
+  }
+}

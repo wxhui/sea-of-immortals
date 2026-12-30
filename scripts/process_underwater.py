@@ -1,4 +1,4 @@
-"""处理海底精雕像素精灵：古沉船珊瑚礁 (uw_wreck.png) 与巨鲲/玄龟上下两格精灵表 (uw_creatures.png)。"""
+"""处理海底动画精灵表：3 帧百丈巨鲲 (288x300) 与 3 帧灵巧玄龟 (144x28)，严格对齐锚点并限色。"""
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -9,11 +9,11 @@ OUT_DIR = ROOT / "assets/sprites"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def cutout_magenta(im: Image.Image, protect_coral: bool = False) -> Image.Image:
+def cutout_magenta(im: Image.Image) -> Image.Image:
     arr = np.array(im.convert("RGBA"), dtype=np.float32)
     r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
     mag = np.minimum(r, b) - g
-    is_bg = (mag > 78.0) & (r > 130.0) & (b > 130.0)
+    is_bg = (mag > 76.0) & (r > 130.0) & (b > 130.0)
     alpha = (~is_bg).astype(np.float32)
 
     pad = np.pad(is_bg, 1, mode="constant", constant_values=True)
@@ -21,14 +21,12 @@ def cutout_magenta(im: Image.Image, protect_coral: bool = False) -> Image.Image:
         pad[:-2, 1:-1] | pad[2:, 1:-1] | pad[1:-1, :-2] | pad[1:-1, 2:]
         | pad[:-2, :-2] | pad[:-2, 2:] | pad[2:, :-2] | pad[2:, 2:]
     )
-    alpha[near & (~is_bg) & (mag > 22.0)] = 0.0
+    alpha[near & (~is_bg) & (mag > 20.0)] = 0.0
 
     vis = alpha > 0.5
-    # 保护前景亮橙红珊瑚（r 高、g 中、b 低），其余边缘洋红溢色压回深海青蓝
-    is_coral = protect_coral & (r > 135.0) & (r > b + 45.0)
-    spill = vis & (~is_coral) & (mag > 10.0)
+    spill = vis & (mag > 8.0)
     lum = 0.299 * r + 0.587 * g + 0.114 * b
-    arr[spill, 0] = np.clip(lum[spill] * 0.45, 0, 255)
+    arr[spill, 0] = np.clip(lum[spill] * 0.42, 0, 255)
     arr[spill, 1] = np.clip(lum[spill] * 0.85, 0, 255)
     arr[spill, 2] = np.clip(lum[spill] * 0.98, 0, 255)
     arr[..., 3] = np.where(vis, 255.0, 0.0)
@@ -37,84 +35,83 @@ def cutout_magenta(im: Image.Image, protect_coral: bool = False) -> Image.Image:
     return Image.fromarray(arr[ys.min():ys.max() + 1, xs.min():xs.max() + 1].astype(np.uint8), "RGBA")
 
 
-def clean_resize_quantize(im: Image.Image, target_w: int, k: int, keep_largest: bool = True, protect_coral: bool = False) -> Image.Image:
+def resize_clean(im: Image.Image, target_w: int, max_h: int) -> Image.Image:
     target_h = max(1, round(im.height * target_w / im.width))
+    if target_h > max_h:
+        target_w = max(1, round(im.width * max_h / im.height))
+        target_h = max_h
     arr = np.array(im.resize((target_w, target_h), Image.Resampling.BOX), dtype=np.float32)
-    mask = arr[..., 3] >= 108.0
+    mask = arr[..., 3] >= 104.0
     frac = np.clip(arr[..., 3] / 255.0, 0.45, 1.0)
     for ch in range(3):
         arr[mask, ch] = np.clip(arr[mask, ch] / frac[mask], 0, 255)
     r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
-    mag = np.minimum(r, b) - g
-    is_coral = protect_coral & (r > 125.0) & (r > b + 38.0)
-    fix = mask & (~is_coral) & (mag > 10.0)
+    fix = mask & ((np.minimum(r, b) - g) > 10.0)
     lum = 0.299 * r + 0.587 * g + 0.114 * b
-    arr[fix, 0] = np.clip(lum[fix] * 0.45, 0, 255)
+    arr[fix, 0] = np.clip(lum[fix] * 0.42, 0, 255)
     arr[fix, 1] = np.clip(lum[fix] * 0.85, 0, 255)
     arr[fix, 2] = np.clip(lum[fix] * 0.98, 0, 255)
     arr[..., 3] = np.where(mask, 255.0, 0.0)
     arr[~mask, :3] = 0.0
 
-    if keep_largest:
-        labeled, n_comp = label(mask, structure=np.ones((3, 3), dtype=int))
-        if n_comp > 1:
-            sizes = np.bincount(labeled.ravel())
-            sizes[0] = 0
-            keep = labeled == int(sizes.argmax())
-            arr[~keep] = [0.0, 0.0, 0.0, 0.0]
-            mask = keep
+    labeled, n_comp = label(mask, structure=np.ones((3, 3), dtype=int))
+    if n_comp > 1:
+        sizes = np.bincount(labeled.ravel())
+        sizes[0] = 0
+        keep = labeled == int(sizes.argmax())
+        arr[~keep] = [0.0, 0.0, 0.0, 0.0]
+    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGBA")
 
-    out = np.clip(arr, 0, 255).astype(np.uint8)
-    if protect_coral:
-        # 沉船青蓝与前景红珊瑚分开量化，彻底保住点睛亮珊瑚红橙！
-        r_u, g_u, b_u = out[..., 0].astype(np.int16), out[..., 1].astype(np.int16), out[..., 2].astype(np.int16)
-        coral_m = mask & (r_u > 105) & (r_u > b_u + 26)
-        ship_m = mask & (~coral_m)
-        for sub_m, sub_k in [(ship_m, max(4, k - 8)), (coral_m, 8)]:
-            pts = out[sub_m, :3]
-            if len(pts):
-                strip = Image.fromarray(pts.reshape(1, -1, 3), "RGB")
-                q = strip.quantize(colors=sub_k, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
-                out[sub_m, :3] = np.array(q).reshape(-1, 3)
-    else:
-        # 略拉高生物明暗对比，让巨鲲背脊冰白星点与深海轮廓更锐利
-        rgb = out[mask, :3].astype(np.float32) / 255.0
-        rgb = np.clip((rgb - 0.35) * 1.18 + 0.35, 0.0, 1.0)
-        pts = (rgb * 255.0).astype(np.uint8)
-        if len(pts):
-            strip = Image.fromarray(pts.reshape(1, -1, 3), "RGB")
-            q = strip.quantize(colors=k, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
-            out[mask, :3] = np.array(q).reshape(-1, 3)
-    return Image.fromarray(out, "RGBA")
+
+def quantize_sheet(sheet: Image.Image, k: int) -> Image.Image:
+    arr = np.array(sheet, dtype=np.uint8)
+    mask = arr[..., 3] > 128
+    rgb = arr[mask, :3].astype(np.float32) / 255.0
+    rgb = np.clip((rgb - 0.32) * 1.16 + 0.32, 0.0, 1.0)
+    pts = (rgb * 255.0).astype(np.uint8)
+    if len(pts):
+        strip = Image.fromarray(pts.reshape(1, -1, 3), "RGB")
+        q = strip.quantize(colors=k, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
+        arr[mask, :3] = np.array(q).reshape(-1, 3)
+    return Image.fromarray(arr, "RGBA")
 
 
 def process() -> None:
-    # 1. 古沉船 + 礁石珊瑚 (172px 宽，单连通防碎噪点，保留亮橙红珊瑚)
-    wreck_raw = cutout_magenta(Image.open(ROOT / "assets/raw/uw_wreck_gen/generated.jpg"), protect_coral=True)
-    wreck = clean_resize_quantize(wreck_raw, 172, k=28, keep_largest=True, protect_coral=True)
-    wreck_path = OUT_DIR / "uw_wreck.png"
-    wreck.save(wreck_path)
-    print(f"Saved {wreck_path.name}: {wreck.size}")
+    # 1. 百丈巨鲲 3 帧纵向动画精灵表 (288x300, 每帧 288x100, 头部左对齐+身体垂直居中)
+    kun_im = Image.open(ROOT / "assets/raw/uw_kun_anim_gen/generated.jpg")
+    kw, kh = kun_im.size
+    kun_sheet = Image.new("RGBA", (288, 300), (0, 0, 0, 0))
+    row_h = kh // 3
+    for i in range(3):
+        raw = cutout_magenta(kun_im.crop((0, i * row_h, kw, (i + 1) * row_h)))
+        sp = resize_clean(raw, 276, 96)
+        # 左端头部统一对齐 x=6，垂直居中于 100px 帧高
+        ox = 6
+        oy = i * 100 + (100 - sp.height) // 2
+        kun_sheet.paste(sp, (ox, oy))
+    kun_sheet = quantize_sheet(kun_sheet, 22)
+    kun_path = OUT_DIR / "uw_kun_anim.png"
+    kun_sheet.save(kun_path)
+    print(f"Saved {kun_path.name}: {kun_sheet.size}")
 
-    # 2. 巨鲲(上半) + 玄龟(下半) -> 打包成 144x104 两格精灵表 (每格 144x52)
-    cr_im = Image.open(ROOT / "assets/raw/uw_creatures_gen/generated.jpg")
-    w, h = cr_im.size
-    kun_raw = cutout_magenta(cr_im.crop((0, 0, w, int(h * 0.52))))
-    turtle_raw = cutout_magenta(cr_im.crop((0, int(h * 0.52), w, h)))
-    kun = clean_resize_quantize(kun_raw, 134, k=20, keep_largest=True)
-    turtle = clean_resize_quantize(turtle_raw, 78, k=20, keep_largest=True)
-
-    sheet = Image.new("RGBA", (144, 104), (0, 0, 0, 0))
-    for idx, sp in enumerate([kun, turtle]):
-        if sp.height > 50:
-            nw = max(1, round(sp.width * 50 / sp.height))
-            sp = sp.resize((nw, 50), Image.Resampling.NEAREST)
-        ox = (144 - sp.width) // 2
-        oy = idx * 52 + (52 - sp.height) // 2
-        sheet.paste(sp, (ox, oy))
-    cr_path = OUT_DIR / "uw_creatures.png"
-    sheet.save(cr_path)
-    print(f"Saved {cr_path.name}: {sheet.size} (kun={kun.size}, turtle={turtle.size})")
+    # 2. 灵巧玄龟 3 帧横向动画精灵表 (168x32, 每帧 56x32, 仅为巨鲲身长的 1/5.3，兼具清晰度与巨物比例差)
+    tur_im = Image.open(ROOT / "assets/raw/uw_turtle_anim_gen/generated.jpg")
+    tw, th = tur_im.size
+    tur_sheet = Image.new("RGBA", (168, 32), (0, 0, 0, 0))
+    col_w = tw // 3
+    cuts = [cutout_magenta(tur_im.crop((i * col_w, 0, (i + 1) * col_w, th))) for i in range(3)]
+    scale = 52.0 / float(cuts[1].width)
+    for i, c in enumerate(cuts):
+        nw = max(1, min(54, round(c.width * scale)))
+        nh = max(1, min(30, round(c.height * scale)))
+        sp = resize_clean(c, nw, nh)
+        ox = i * 56 + (56 - sp.width) // 2
+        oy = (32 - sp.height) // 2 + (1 if i == 0 else (-2 if i == 2 else 0))
+        tur_sheet.paste(sp, (ox, max(0, min(32 - sp.height, oy))))
+    tur_sheet = quantize_sheet(tur_sheet, 20)
+    tur_path = OUT_DIR / "uw_turtle_anim.png"
+    tur_sheet.save(tur_path)
+    print(f"Saved {tur_path.name}: {tur_sheet.size}")
 
 
 if __name__ == "__main__":

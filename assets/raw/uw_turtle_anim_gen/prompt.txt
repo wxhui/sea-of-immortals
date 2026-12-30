@@ -1,0 +1,12 @@
+Create a crisp 2D indie-game pixel art animation sprite sheet of a graceful deep-sea turtle swimming RIGHT, arranged as 3 animation frames side-by-side HORIZONTALLY in 1 single row (left = frame 1, center = frame 2, right = frame 3) with generous empty space between frames, on a 100% solid flat pure magenta background (#FF00FF).
+
+Strict consistency & pixel craft (CRITICAL):
+- ALL 3 frames MUST show the EXACT same sea turtle facing RIGHT, exact same size, exact same hexagonal patterned shell and head position, in deep-sea teal-cyan pixel palette (#071b2d, #103952, #22647d, #489ca8, #9ee4e0).
+- Crisp pixel art clusters, ZERO blur, ZERO anti-aliasing, ZERO water, ZERO bubbles, ZERO borders, ZERO text.
+
+3-frame swimming flipper cycle:
+- Left (Frame 1): Front flippers raised HIGH upward in recovery stroke.
+- Center (Frame 2): Front flippers extended outward mid-stroke.
+- Right (Frame 3): Front flippers swept DOWNWARD and back in power stroke.
+
+100% solid pure magenta (#FF00FF) background everywhere outside the 3 sprites.

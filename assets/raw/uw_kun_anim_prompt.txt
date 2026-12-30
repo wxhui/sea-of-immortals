@@ -1,0 +1,12 @@
+Create a crisp 2D indie-game pixel art animation sprite sheet of a MASSIVE mythical whale-shark / deep-sea Kun leviathan swimming LEFT, arranged as 3 distinct animation frames stacked VERTICALLY in 3 horizontal rows (top row = frame 1, middle row = frame 2, bottom row = frame 3) with generous empty space between rows, on a 100% solid flat pure magenta background (#FF00FF).
+
+Strict consistency & pixel craft (CRITICAL):
+- ALL 3 frames MUST show the EXACT same massive whale-shark Kun facing LEFT, exact same size, exact same head position and proportions, exact same deep-sea teal-navy pixel palette (#061829, #0d2f47, #1a526c, #2f7d92, #7ad2d6, #c6f4ef) with crisp pale-cyan/white spots along its back, tall dorsal fin, sweeping pectoral fins, and crescent tail.
+- Crisp medium-resolution pixel art clusters, ZERO blur, ZERO anti-aliasing, ZERO water, ZERO bubbles, ZERO dividing lines, ZERO text.
+
+3-frame smooth swimming cycle (subtle clear fin & tail motion across rows):
+- Row 1 (Frame 1): Tail sweeping UPWARD, pectoral fin angled slightly DOWN.
+- Row 2 (Frame 2): Body stretched straight neutral mid-glide, pectoral fin extended level.
+- Row 3 (Frame 3): Tail sweeping DOWNWARD, pectoral fin angled slightly UP.
+
+100% solid pure magenta (#FF00FF) background everywhere outside the 3 sprites.

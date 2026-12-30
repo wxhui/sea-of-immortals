@@ -1,4 +1,4 @@
-// === 沧溟立体多层海底世界（无沉船、4 层纵深、天气时间联动光线、100% 刚性零扭曲、丰富生态）===
+// === 沧溟立体多层海底世界（百丈巨鲲 3 帧真动画 + 玄龟 3 帧划水 + 强空气透视距离感 + 天气时间联动光线）===
 
 // 像素小灵鱼（4-5px 离散帧尾鳍切换，零 UV 扭曲）
 vec4 evalPixelFish(vec2 ip, vec2 pos, float dir, float phase, vec3 bodyCol, vec3 accentCol) {
@@ -16,12 +16,12 @@ vec4 evalPixelFish(vec2 ip, vec2 pos, float dir, float phase, vec3 bodyCol, vec3
   return vec4(c, 1.0);
 }
 
-// 像素滑翔魔鬼鱼/鳐鱼（离散 2 帧优雅扇翼，中远景灵动滑翔）
+// 像素滑翔魔鬼鱼/鳐鱼（离散 2 帧优雅扇翼）
 float evalMantaRay(vec2 ip, vec2 pos, float dir, float phase) {
   vec2 d = ip - floor(pos);
   d.x *= dir;
   if (abs(d.x) > 10.0 || abs(d.y) > 5.0) return 0.0;
-  float flap = step(0.5, fract(uTime * 1.45 + phase)); // 0=展翼向上, 1=压翼向下
+  float flap = step(0.5, fract(uTime * 1.45 + phase));
   bool body = (d.x >= -3.0 && d.x <= 4.0 && abs(d.y) <= 1.0)
            || (d.x >= 5.0 && d.x <= 6.0 && d.y == 0.0);
   bool tail = (d.x >= -9.0 && d.x <= -4.0 && d.y == (d.x < -6.0 ? 1.0 : 0.0));
@@ -48,14 +48,27 @@ vec4 evalJellyfish(vec2 ip, vec2 pos, float phase, float isNight) {
   return vec4(bell ? cBell : cTent, a);
 }
 
-// 100% 刚性采样 144x104 海底巨兽精灵表（idx=0 巨鲲, idx=1 玄龟）——严格使用全局坐标，彻底 0 扭曲！
-vec4 sampleCreatureRigid(vec2 ip, vec2 centerPos, int idx) {
+// 100% 刚性 3 帧往复循环采样百丈巨鲲 (288x300, 每帧 288x100) — 0 UV 扭曲！
+vec4 sampleKunAnim(vec2 ip, vec2 centerPos) {
   vec2 d = ip - floor(centerPos);
-  if (abs(d.x) > 72.0 || abs(d.y) > 26.0) return vec4(0.0);
-  vec2 local = d + vec2(72.0, 26.0);
-  if (local.x < 0.0 || local.x >= 144.0 || local.y < 0.0 || local.y >= 52.0) return vec4(0.0);
-  vec2 uv = vec2((floor(local.x) + 0.5) / 144.0, (float(idx) * 52.0 + floor(local.y) + 0.5) / 104.0);
-  return texture(uUwCreatures, uv);
+  if (abs(d.x) >= 144.0 || abs(d.y) >= 50.0) return vec4(0.0);
+  vec2 local = d + vec2(144.0, 50.0);
+  // 4 拍沉稳往复循环：0 -> 1 -> 2 -> 1（约 1.8 fps，充满百丈巨物的质量感！）
+  int step4 = int(mod(floor(uTime * 1.8), 4.0));
+  int frame = (step4 == 3) ? 1 : step4;
+  vec2 uv = vec2((floor(local.x) + 0.5) / 288.0, (float(frame) * 100.0 + floor(local.y) + 0.5) / 300.0);
+  return texture(uKunAnim, uv);
+}
+
+// 100% 刚性 3 帧往复循环采样灵巧玄龟 (168x32, 每帧 56x32) — 0 UV 扭曲！
+vec4 sampleTurtleAnim(vec2 ip, vec2 centerPos) {
+  vec2 d = ip - floor(centerPos);
+  if (abs(d.x) >= 28.0 || abs(d.y) >= 16.0) return vec4(0.0);
+  vec2 local = d + vec2(28.0, 16.0);
+  int step4 = int(mod(floor(uTime * 3.1), 4.0));
+  int frame = (step4 == 3) ? 1 : step4;
+  vec2 uv = vec2((float(frame) * 56.0 + floor(local.x) + 0.5) / 168.0, (floor(local.y) + 0.5) / 32.0);
+  return texture(uTurtleAnim, uv);
 }
 
 // 随天气与日月方位实时流转的破碎像素丁达尔水下光柱
@@ -75,7 +88,6 @@ float evalDynamicWaterRays(vec2 ip, float wd, float dn, float boatShadow) {
   return ditherStep(sat(beam * sunFocus * depthFade * weatherGain * (1.0 - boatShadow * 0.68)), 3.0, ip);
 }
 
-// 注意：waterlineY 仅用于顶部波面过渡；所有生物和地形坐标严格使用无波浪的 baseWaterY，彻底根除按列扭曲！
 vec3 renderUnderwater(vec2 pix, float waterlineY, float baseWaterY, vec2 lurePos, vec2 fireP, vec3 skyEdgeCol, float diveAmt) {
   vec2 ip = floor(pix);
   float seaH = max(24.0, uLogical.y - baseWaterY);
@@ -90,7 +102,7 @@ vec3 renderUnderwater(vec2 pix, float waterlineY, float baseWaterY, vec2 lurePos
   float underHull = smoothstep(hullMinX - 8.0, hullMinX + 6.0, ip.x) * smoothstep(hullMaxX + 8.0, hullMaxX - 6.0, ip.x);
   float boatShadow = underHull * exp(-wd / 26.0);
 
-  // 1. 随天气与时间实时联动的深海色板
+  // 1. 天气时间联动深海色板
   vec3 sunWarm = mix(vec3(0.42, 0.78, 0.76), normalize(uSunCol + vec3(0.001)) * 0.95, 0.38 * uSunGlow);
   vec3 cSurf = mix(sunWarm, vec3(0.24, 0.44, 0.62), isNight);
   vec3 cTop  = mix(mix(vec3(0.10, 0.34, 0.42), uWaterFar * 1.15, 0.32), vec3(0.045, 0.145, 0.255), isNight);
@@ -99,15 +111,15 @@ vec3 renderUnderwater(vec2 pix, float waterlineY, float baseWaterY, vec2 lurePos
 
   float b1 = ditherStep(smoothstep(0.0, 0.42, dn), 4.0, ip);
   float b2 = ditherStep(smoothstep(0.36, 1.0, dn), 4.0, ip);
-  vec3 col = mix(mix(cTop, cMid, b1), cDeep, b2);
+  vec3 waterBg = mix(mix(cTop, cMid, b1), cDeep, b2);
+  vec3 col = waterBg;
 
-  // 2. 水面 → 水下平滑渐变过渡带（紧贴起伏水线 waterlineY）
+  // 2. 水面 → 水下平滑渐变过渡带
   if (wdWave < 18.0) {
     float tSurf = 1.0 - wdWave / 18.0;
     float blendSky = ditherStep(pow(sat(1.0 - wdWave / 7.5), 1.45), 3.0, ip);
     vec3 transCol = mix(cSurf, mix(skyEdgeCol, cSurf, 0.52), 0.72);
     col = mix(col, transCol, blendSky * (0.78 - boatShadow * 0.48));
-
     float wA = sin((ip.x + uWorldX * 0.42) * 0.13 + uTime * 2.3 + wdWave * 0.42);
     float wB = sin((ip.x - uWorldX * 0.20) * 0.24 - uTime * 2.9 - wdWave * 0.68);
     float rip = wA * 0.55 + wB * 0.45;
@@ -116,7 +128,7 @@ vec3 renderUnderwater(vec2 pix, float waterlineY, float baseWaterY, vec2 lurePos
     col *= (1.0 - boatShadow * 0.36);
   }
 
-  // 3. 天气/时间联动的破碎像素丁达尔光柱 + 夜间船首灯透水微暖光
+  // 3. 丁达尔光柱 + 夜间船首灯透水微暖光
   float rayAmt = evalDynamicWaterRays(ip, wd, dn, boatShadow);
   vec3 rayCol = mix(mix(vec3(0.18, 0.44, 0.44), uSunCol * 0.34, 0.42 * uSunGlow), vec3(0.08, 0.21, 0.34), isNight);
   rayCol += vec3(0.24, 0.36, 0.52) * uFlash;
@@ -128,40 +140,73 @@ vec3 renderUnderwater(vec2 pix, float waterlineY, float baseWaterY, vec2 lurePos
     col += vec3(0.42, 0.22, 0.07) * lampPen * 0.75;
   }
 
-  // === 第 1 层：极远景深渊山脊 + 2 群 16 条远景剪影鱼群（视差 0.06x）===
-  float farX = ip.x + uWorldX * 0.06;
-  float farRidgeY = uLogical.y - floor(seaH * 0.26) - floor(
-    sin(farX * 0.018 + 0.8) * 12.0 + cos(farX * 0.041) * 6.0 + sin(farX * 0.085) * 3.0
+  // === 第 1 层：极远景深渊山脊 + 远景剪影鱼群（75% 深海雾化，视差 0.05x）===
+  float farX = ip.x + uWorldX * 0.05;
+  float farRidgeY = uLogical.y - floor(seaH * 0.30) - floor(
+    sin(farX * 0.017 + 0.8) * 13.0 + cos(farX * 0.039) * 6.0 + sin(farX * 0.082) * 3.0
   );
   if (ip.y >= farRidgeY) {
-    vec3 farCol = mix(cMid * 0.72, cDeep * 1.05, sat((ip.y - farRidgeY) / 48.0));
-    col = mix(col, farCol, 0.76);
+    vec3 farCol = mix(waterBg * 0.80, cDeep * 0.95, sat((ip.y - farRidgeY) / 48.0));
+    col = mix(col, farCol, 0.70);
   }
 
-  // 远景鱼群 A（向右缓游）+ 鱼群 B（向左缓游）
   for (int g = 0; g < 2; g++) {
     float fg = float(g);
     float gDir = g == 0 ? 1.0 : -1.0;
     float gBaseX = gDir > 0.0
-      ? mod(uTime * 6.2 + 35.0, uLogical.x + 90.0) - 45.0
-      : uLogical.x + 45.0 - mod(uTime * 5.4 + 80.0, uLogical.x + 90.0);
-    float gBaseY = baseWaterY + seaH * (0.24 + fg * 0.30);
+      ? mod(uTime * 5.2 + 35.0, uLogical.x + 90.0) - 45.0
+      : uLogical.x + 45.0 - mod(uTime * 4.6 + 80.0, uLogical.x + 90.0);
+    float gBaseY = baseWaterY + seaH * (0.22 + fg * 0.32);
     for (int s = 0; s < 8; s++) {
       float fs = float(s);
       vec2 sp = vec2(
         gBaseX + mod(fs, 4.0) * 9.0 + floor(fs / 4.0) * 5.0 + sin(fs * 2.3) * 2.5,
-        gBaseY + floor(fs / 4.0) * 7.5 + sin(fs * 1.7 + uTime * 1.4 + fg) * 3.5
+        gBaseY + floor(fs / 4.0) * 7.5 + sin(fs * 1.7 + uTime * 1.3 + fg) * 3.5
       );
       vec2 d = ip - floor(sp);
       if (abs(d.x) <= 2.0 && abs(d.y) <= 1.0 && (d.y == 0.0 || d.x == 0.0 || d.x == -2.0 * gDir)) {
-        col = mix(col, cMid * 0.58, 0.62);
+        col = mix(col, waterBg * 0.62, 0.52); // 强空气透视淡剪影
       }
     }
   }
 
-  // === 第 2 层：中远景受光礁岭 + 优雅滑翔魔鬼鱼 + 灵活巡游的刚性星点巨鲲（视差 0.18x）===
+  // === 第 2 层：深渊远中景「百丈巨鲲」(3 帧摆尾真动画 + 40% 深海雾化压迫感 + 微小伴游鱼群！) ===
+  // 故意画在中景礁岭之前，让中景礁石、亮橙灵鱼、鱼线从巨鲲身前遮挡经过，瞬间拉出几十丈深的距离感！
+  {
+    float kx = evalKunWorldX();
+    // 巨鲲居中上偏深渊处，背鳍恰与海面预兆呼应，长波浪沉稳潜浮
+    float ky = baseWaterY + seaH * 0.42 + sin(uTime * 0.32) * min(12.0, seaH * 0.08);
+    vec4 kunPx = sampleKunAnim(ip, vec2(kx, ky));
+    if (kunPx.a > 0.5) {
+      vec3 kCol = kunPx.rgb * mix(0.64, 1.02, 0.32 + 0.68 * (1.0 - isNight));
+      // 40% 深海青蓝空气透视雾化 → 立刻显得庞大、深远、充满压迫感！
+      kCol = mix(kCol, waterBg * 1.08, 0.38);
+      // 掠过丁达尔光柱时背脊星点与冷目微亮
+      kCol += rayCol * rayAmt * 0.42;
+      col = kCol;
+    }
+    // 5 条仅 3px 大的微小伴游鱼紧随巨鲲身周（极致尺度参照，衬托巨鲲百丈之巨！）
+    for (int rem = 0; rem < 5; rem++) {
+      float fr = float(rem);
+      float rx = floor(kx - 40.0 + fr * 34.0 + sin(uTime * 2.2 + fr * 2.1) * 4.0);
+      float ry = floor(ky - 28.0 + mod(fr * 19.0, 48.0) + cos(uTime * 1.8 + fr * 1.7) * 3.0);
+      vec2 dr = ip - vec2(rx, ry);
+      if (abs(dr.x) <= 1.0 && dr.y == 0.0) {
+        col = mix(col, mix(cSurf, waterBg, 0.45), 0.72);
+      }
+    }
+    // 巨鲲巨尾扫出的上升尾流微气泡
+    for (int kb = 0; kb < 5; kb++) {
+      float fkb = float(kb);
+      float bx = floor(kx + 112.0 + fkb * 11.0 + sin(uTime * 2.8 + fkb) * 2.0);
+      float by = floor(ky + 4.0 - mod(uTime * 7.5 + fkb * 6.0, 26.0));
+      if (ip.x == bx && ip.y == by && by > baseWaterY + 4.0) col = mix(col, cSurf * 1.12, 0.65);
+    }
+  }
+
+  // === 第 3 层：中景受光礁岭 + 优雅魔鬼鱼（遮挡巨鲲下腹，强力拉开前后景深！）===
   float midX = ip.x + uWorldX * 0.18;
-  float midRidgeY = uLogical.y - floor(seaH * 0.15) - floor(
+  float midRidgeY = uLogical.y - floor(seaH * 0.16) - floor(
     sin(midX * 0.026 + 2.4) * 9.0 + cos(midX * 0.062) * 4.5
   );
   if (ip.y >= midRidgeY) {
@@ -171,46 +216,20 @@ vec3 renderUnderwater(vec2 pix, float waterlineY, float baseWaterY, vec2 lurePos
     col = midCol;
   }
 
-  // 2 只优雅扇翼滑翔的像素魔鬼鱼（中远景灵动穿行）
+  // 2 只滑翔魔鬼鱼（中景穿行）
   for (int m = 0; m < 2; m++) {
     float fm = float(m);
     float mDir = m == 0 ? 1.0 : -1.0;
     float mt = mod(uTime * (0.048 + fm * 0.012) + fm * 0.48, 1.0);
     float mx = mDir > 0.0 ? mix(-26.0, uLogical.x + 26.0, mt) : mix(uLogical.x + 26.0, -26.0, mt);
-    float my = baseWaterY + seaH * (0.34 + fm * 0.24) + sin(mt * 12.56 + fm * 2.0) * 10.0;
+    float my = baseWaterY + seaH * (0.30 + fm * 0.28) + sin(mt * 12.56 + fm * 2.0) * 10.0;
     if (evalMantaRay(ip, vec2(mx, my), mDir, fm * 0.5) > 0.5) {
-      vec3 mCol = mix(cMid * 0.62, cTop * 0.92, 0.45) + rayCol * rayAmt * 0.25;
-      col = mCol;
+      vec3 mCol = mix(cMid * 0.58, cTop * 0.88, 0.42) + rayCol * rayAmt * 0.24;
+      col = mix(mCol, waterBg, 0.22);
     }
   }
 
-  // 星点巨鲲：100% 刚性无扭曲 + 灵活优雅的深潜/上浮波浪轨迹 + 滑翔加速韵律 + 尾流气泡！
-  {
-    float kPeriod = 22.0;
-    float kt = mod(uTime + 6.5, kPeriod) / kPeriod;
-    // 摆尾推进—滑翔变速感（叠加温和正弦相位调制，永远只向前推进不倒退）
-    float kProg = kt + sin(kt * 12.566) * 0.016;
-    float kx = mix(uLogical.x + 86.0, -86.0, kProg);
-    // 优雅大弧度潜浮：先下潜再舒展上浮掠过水下光柱
-    float ky = baseWaterY + seaH * 0.34 + sin(kProg * 6.283 + 0.6) * min(16.0, seaH * 0.12)
-             + cos(kProg * 12.566) * 3.5;
-    vec4 kunPx = sampleCreatureRigid(ip, vec2(kx, ky), 0);
-    if (kunPx.a > 0.5) {
-      vec3 kCol = kunPx.rgb * mix(0.62, 1.02, 0.35 + 0.65 * (1.0 - isNight));
-      kCol = mix(kCol, cMid * 1.15, 0.16);
-      kCol += rayCol * rayAmt * 0.38;
-      col = kCol;
-    }
-    // 巨鲲尾后拖出的 4 颗上升微气泡，增强游动速度感
-    for (int kb = 0; kb < 4; kb++) {
-      float fkb = float(kb);
-      float bx = floor(kx + 58.0 + fkb * 9.0 + sin(uTime * 3.0 + fkb) * 1.5);
-      float by = floor(ky + 2.0 - mod(uTime * 7.0 + fkb * 5.0, 18.0));
-      if (ip.x == bx && ip.y == by && by > baseWaterY + 4.0) col = mix(col, cSurf * 1.15, 0.72);
-    }
-  }
-
-  // === 第 3 层：中景垂钓舞台（焦散沙床 + 灵活巡游刚性玄龟 + 18 条三色灵鱼 + 4 只水母 + 鱼饵）===
+  // === 第 4 层：中近景垂钓主舞台（焦散沙床 + 3 帧划水灵巧玄龟 + 18 条三色灵鱼 + 4 只水母 + 鱼饵）===
   float nearBedX = ip.x + uWorldX * 0.34;
   float bedY = uLogical.y - 12.0 - floor(sin(nearBedX * 0.042) * 3.0 + cos(nearBedX * 0.095) * 1.5);
   if (ip.y >= bedY) {
@@ -223,22 +242,23 @@ vec3 renderUnderwater(vec2 pix, float waterlineY, float baseWaterY, vec2 lurePos
     col = sandCol;
   }
 
-  // 深海玄龟：100% 刚性无扭曲 + 优雅波浪上浮巡游（与巨鲲上下错身！）
+  // 灵巧玄龟（56x32，仅为巨鲲 1/5 大！3 帧抬鳍划水真动画 + 近景极低雾化清晰锐利！）
   {
-    float tPeriod = 20.0;
+    float tPeriod = 19.0;
     float tt = mod(uTime + 2.5, tPeriod) / tPeriod;
-    float tProg = tt + sin(tt * 18.85) * 0.014; // 划水一推一滑的优雅韵律
-    float tx = mix(-48.0, uLogical.x + 48.0, tProg);
-    float ty = uLogical.y - floor(seaH * 0.22) - sin(tProg * 6.283) * min(13.0, seaH * 0.10);
-    vec4 turPx = sampleCreatureRigid(ip, vec2(tx, ty), 1);
+    float tProg = tt + sin(tt * 18.85) * 0.015;
+    float tx = mix(-36.0, uLogical.x + 36.0, tProg);
+    float ty = uLogical.y - floor(seaH * 0.21) - sin(tProg * 6.283) * min(12.0, seaH * 0.09);
+    vec4 turPx = sampleTurtleAnim(ip, vec2(tx, ty));
     if (turPx.a > 0.5) {
-      vec3 tCol = turPx.rgb * mix(0.64, 1.04, 0.35 + 0.65 * (1.0 - isNight));
-      tCol += rayCol * rayAmt * 0.34;
+      vec3 tCol = turPx.rgb * mix(0.68, 1.06, 0.35 + 0.65 * (1.0 - isNight));
+      tCol = mix(tCol, waterBg, 0.08); // 近景低雾化，清晰立体
+      tCol += rayCol * rayAmt * 0.30;
       col = tCol;
     }
   }
 
-  // 中景 18 条三色灵鱼群（炽红赤霞鲤 / 金尾琉璃鱼 / 银青梭鱼：含 4 条绕饵试探 + 结伴游弋）
+  // 中近景 18 条高对比三色灵鱼群（游在巨鲲前方，形成绝佳前后遮挡纵深！）
   for (int i = 0; i < 18; i++) {
     float fi = float(i);
     bool nearLure = (i == 2 || i == 6 || i == 11 || i == 15);
@@ -266,7 +286,7 @@ vec3 renderUnderwater(vec2 pix, float waterlineY, float baseWaterY, vec2 lurePos
     if (fPx.a > 0.5) col = fPx.rgb;
   }
 
-  // 4 只脉动上浮的像素水母（白昼半透明冰青 / 星夜荧光青蓝）
+  // 4 只脉动上浮的像素水母
   for (int j = 0; j < 4; j++) {
     float fj = float(j);
     float jx = uLogical.x * (0.14 + fj * 0.24) + sin(uTime * 0.55 + fj * 2.7) * 9.0;
@@ -298,13 +318,13 @@ vec3 renderUnderwater(vec2 pix, float waterlineY, float baseWaterY, vec2 lurePos
     }
   }
 
-  // === 第 4 层：前景暗礁、摇曳长海草与点睛珊瑚框景（视差 0.62x）===
+  // === 第 5 层：前景暗礁、摇曳长海草与红珊瑚框景（0% 雾化、高对比、视差 0.62x，锚定镜头最前缘！）===
   float fgX = ip.x + uWorldX * 0.62;
   float fgReefL = exp(-pow(ip.x / 24.0, 2.0)) * 15.0;
   float fgReefR = exp(-pow((uLogical.x - ip.x) / 26.0, 2.0)) * 17.0;
   float fgBedY = uLogical.y - 4.0 - floor(max(fgReefL, fgReefR) + sin(fgX * 0.14) * 2.0);
   if (ip.y >= fgBedY) {
-    vec3 fgRock = cDeep * 0.58;
+    vec3 fgRock = cDeep * 0.54;
     if (ip.y == fgBedY) fgRock = mix(fgRock, cMid * 0.72, 0.65);
     col = fgRock;
   }
@@ -329,7 +349,7 @@ vec3 renderUnderwater(vec2 pix, float waterlineY, float baseWaterY, vec2 lurePos
     if (hBed >= 0.0 && hBed <= kh) {
       float sway = floor(sin(uTime * 1.6 + fk * 1.7 - hBed * 0.18) * (hBed / kh) * 2.5 + 0.5);
       if (abs(ip.x - (kx + sway)) <= (hBed < kh * 0.45 ? 1.0 : 0.4)) {
-        col = mix(cDeep * 0.52, vec3(0.08, 0.28, 0.26) * (1.0 - isNight * 0.40), hBed / kh);
+        col = mix(cDeep * 0.50, vec3(0.08, 0.28, 0.26) * (1.0 - isNight * 0.40), hBed / kh);
       }
     }
   }
