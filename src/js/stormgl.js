@@ -58,13 +58,12 @@ const StormGL = (() => {
       U[name] = gl.getUniformLocation(pg, name)
     }
 
-    const [albedo, normal, emissive, tAlb, tNrm, uwWreck, uwCreatures] = await Promise.all([
+    const [albedo, normal, emissive, tAlb, tNrm, uwCreatures] = await Promise.all([
       loadImg('__BOAT_ALBEDO_URI__'),
       loadImg('__BOAT_NORMAL_URI__'),
       loadImg('__BOAT_EMISSIVE_URI__'),
       loadImg('__TAOIST_ALBEDO_URI__'),
       loadImg('__TAOIST_NORMAL_URI__'),
-      loadImg('__UW_WRECK_URI__'),
       loadImg('__UW_CREATURES_URI__'),
     ])
     bindTex(0, albedo, gl.NEAREST)
@@ -72,15 +71,13 @@ const StormGL = (() => {
     bindTex(2, emissive, gl.NEAREST)
     bindTex(3, tAlb, gl.NEAREST)
     bindTex(4, tNrm, gl.NEAREST)
-    bindTex(5, uwWreck, gl.NEAREST)
-    bindTex(6, uwCreatures, gl.NEAREST)
+    bindTex(5, uwCreatures, gl.NEAREST)
     gl.uniform1i(U.uAlbedo, 0)
     gl.uniform1i(U.uNormal, 1)
     gl.uniform1i(U.uEmissive, 2)
     gl.uniform1i(U.uTaoistAlb, 3)
     gl.uniform1i(U.uTaoistNrm, 4)
-    gl.uniform1i(U.uUwWreck, 5)
-    gl.uniform1i(U.uUwCreatures, 6)
+    gl.uniform1i(U.uUwCreatures, 5)
     pass = createPixelPass(gl, compile)
     L = pass.layout(cv.width, cv.height, 0)
   }

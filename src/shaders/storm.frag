@@ -7,7 +7,6 @@ uniform sampler2D uNormal;     // 300x201 古舟法线
 uniform sampler2D uEmissive;   // 300x201 古舟自发光遮罩
 uniform sampler2D uTaoistAlb;  // 128x32 独立道士四态精灵 (0立 1坐 2卧 3钓)
 uniform sampler2D uTaoistNrm;  // 128x32 道士法线
-uniform sampler2D uUwWreck;    // 172x111 海底古沉船与礁石红珊瑚精灵
 uniform sampler2D uUwCreatures;// 144x104 海底巨鲲(上)与玄龟(下)两格精灵表
 
 uniform vec2 uRes;
@@ -605,13 +604,14 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
   float flicker = 0.90 + 0.10 * sin(uTime * 12.0);
   vec2 fireP = boatUVToWorld(vec2(0.029, 0.660));
   float effHorizonPx = floor(uHorizonPx);
-  // 船真正坐进海面中景（吃水线位于远海平线下方 10px，并叠加上下起伏的前景像素浪脊！）
-  float waterlineY = effHorizonPx + 10.0 + hullWaveOffset(pix.x);
+  // 常态航行船坐进海面中景(远海下方 10px)；垂钓下摇时切为水线平视切面，夹层收拢为 0，无缝过渡！
+  float seaBackDepth = floor(10.0 * (1.0 - uDive) + 0.5);
+  float waterlineY = effHorizonPx + seaBackDepth + hullWaveOffset(pix.x);
 
   vec3 bg = evalSky(suv, pix, horizonN);
 
-  // 极稀疏淡墨远岛
-  float isl = distantIsland(pix);
+  // 极稀疏淡墨远岛（垂钓水下切面时淡出）
+  float isl = distantIsland(pix) * (1.0 - uDive);
   if (isl > 0.5) {
     vec3 islCol = mix(uWaterFar * 0.65, uSkyLow * 0.55, 0.45);
     bg = mix(bg, islCol, 0.62);
@@ -622,15 +622,18 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
   float lamp = uEnvA.x;
   vec3 col = bg;
 
-  // 先渲染全海面（常态为波光倒影；垂钓下摇 uDive > 0.02 时在吃水线下方展开沧溟海底剖面！）
+  // 先渲染全海面（常态为波光倒影；垂钓下摇 uDive > 0.02 时在吃水线下方展开立体多层海底！）
   if (pix.y >= effHorizonPx) {
     if (uDive > 0.02 && pix.y >= waterlineY) {
       vec2 rodBase, rodTip, scarfTmp;
       shadeTaoist(vec2(-999.0), fireP, flicker, rodBase, rodTip, scarfTmp);
       float lureX = rodTip.x - uBoatFlip * (14.0 + sin(uTime * 1.4) * 1.5);
-      float lureY = mix(waterlineY + 20.0, uLogical.y - 44.0, 0.58);
-      vec3 uwCol = renderUnderwater(pix, waterlineY, vec2(lureX, lureY), uDive);
+      float lureY = mix(waterlineY + 20.0, uLogical.y - 44.0, 0.56);
+      vec3 uwCol = renderUnderwater(pix, waterlineY, vec2(lureX, lureY), fireP, bg, uDive);
       col = uwCol;
+    } else if (uDive > 0.92 && pix.y < waterlineY) {
+      // 平视切面下：浪谷微露之处直接延续天际暖/冷空气渐变，绝不夹出违和深蓝海面条！
+      col = bg;
     } else {
     float wd = max(0.0, floor(pix.y - effHorizonPx));
     float seaH = max(12.0, uLogical.y - effHorizonPx);
@@ -724,15 +727,14 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
     float maxX = max(bowX, sternX);
     float dwWave = pix.y - waterlineY; // 0 = 起伏浪脊线正中
 
-    // 紧贴船底的起伏浪峰亮脊 + 浪谷暗影（让船真正“吃进”波浪里！）
+    // 紧贴船底的起伏浪峰亮脊 + 浪谷接触暗影（垂钓态仅在船身下方轻柔过渡，绝不切出硬黑带！）
     if (pix.x >= minX - 6.0 && pix.x <= maxX + 6.0) {
       if (dwWave >= -1.0 && dwWave <= 1.2) {
-        float foam = step(0.28, hash12(vec2(floor((pix.x + uWorldX * 0.75 + uTime * 12.0) / 2.0), floor(dwWave))));
-        vec3 crestTint = mix(uWaterFar * 1.45, uCrestCol, 0.68);
-        col = mix(col, crestTint, foam * (dwWave < 0.4 ? 0.85 : 0.48));
-      } else if (dwWave > 1.2 && dwWave <= 3.0) {
-        // 浪脊下方 1-2px 接触暗影，强化船底压水体积感
-        col *= 0.76;
+        float foam = step(0.32, hash12(vec2(floor((pix.x + uWorldX * 0.75 + uTime * 12.0) / 2.0), floor(dwWave))));
+        vec3 crestTint = mix(mix(uSkyLow, uWaterFar * 1.4, 0.5), uCrestCol, 0.65);
+        col = mix(col, crestTint, foam * (dwWave < 0.4 ? 0.78 : 0.40) * (1.0 - uDive * 0.35));
+      } else if (dwWave > 1.2 && dwWave <= 3.0 && uDive < 0.5) {
+        col *= 0.78;
       }
     }
 

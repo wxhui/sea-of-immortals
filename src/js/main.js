@@ -279,8 +279,9 @@ function tick(ms) {
   const boatW = BOAT_ART_W
   const boatH = boatW * BOAT_ASPECT
   const boatX = Math.round(logW * (app.landscape ? (0.40 + app.cinematic * 0.03) : (0.46 - app.cinematic * 0.03)))
-  // 船真正坐进海面中景（吃水线位于远海平线下方 10px），背后透出远海波光，船底被起伏前景浪脊托起
-  const boatY = Math.round(horizonPx + 10 - boatH * 0.5 + 3 + Math.round(app.bobY))
+  // 常态航行船坐进海面中景(远海下方 10px)；垂钓下摇时切为平视水线切面，船背夹层平滑收拢为 0！
+  const seaBackDepth = Math.round(10 * (1 - app.dive))
+  const boatY = Math.round(horizonPx + seaBackDepth - boatH * 0.5 + 3 + Math.round(app.bobY))
 
   StormGL.render({
     logW,
