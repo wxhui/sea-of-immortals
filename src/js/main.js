@@ -2,6 +2,7 @@
 const $ = (id) => document.getElementById(id)
 const stageEl = $('stage')
 const BOAT_ASPECT = 201 / 300
+const BOAT_ART_W = 144 // 古舟原生美术像素宽度（1:1 绘制，不随运镜缩放）
 const keys = Object.create(null)
 const POSE_NAMES = ['站立观海', '盘坐吐纳', '倚舷小憩', '孤舟垂钓']
 const POSE_MAP = { stand: 0, sit: 1, lie: 2, fish: 3 }
@@ -264,16 +265,16 @@ function tick(ms) {
 
   app.cinematic += (app.cinematicTarget - app.cinematic) * (1 - Math.exp(-dt * 1.9))
 
-  const logH = app.landscape ? 248 : 590
-  const logW = Math.max(220, Math.round(logH * StormGL.aspect()))
+  // 统一美术像素网格：宽广留白时画布变大，古舟保持原生像素尺寸
+  const L = StormGL.layout(app.cinematic)
+  const logW = L.artW
+  const logH = L.artH
   const horizonPx = Math.round(logH * horizonN)
 
-  const closeW = app.landscape ? 264 : 224
-  const wideW = app.landscape ? 176 : 152
-  const boatW = closeW * (1 - app.cinematic) + wideW * app.cinematic
+  const boatW = BOAT_ART_W
   const boatH = boatW * BOAT_ASPECT
-  const boatX = logW * (app.landscape ? (0.40 + app.cinematic * 0.03) : (0.46 - app.cinematic * 0.03))
-  const boatY = horizonPx - boatH * 0.5 + 4 + app.bobY
+  const boatX = Math.round(logW * (app.landscape ? (0.40 + app.cinematic * 0.03) : (0.46 - app.cinematic * 0.03)))
+  const boatY = Math.round(horizonPx - boatH * 0.5 + 3 + app.bobY)
 
   StormGL.render({
     logW,

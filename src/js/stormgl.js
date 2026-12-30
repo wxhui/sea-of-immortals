@@ -3,6 +3,9 @@ const StormGL = (() => {
   const cv = document.getElementById('view')
   const gl = cv.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true })
   const U = {}
+  let prog = null
+  let pass = null
+  let L = null
 
   function compile(type, src) {
     const s = gl.createShader(type)
@@ -47,6 +50,7 @@ const StormGL = (() => {
     gl.linkProgram(pg)
     if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pg))
     gl.useProgram(pg)
+    prog = pg
 
     const n = gl.getProgramParameter(pg, gl.ACTIVE_UNIFORMS)
     for (let i = 0; i < n; i++) {
@@ -71,6 +75,8 @@ const StormGL = (() => {
     gl.uniform1i(U.uEmissive, 2)
     gl.uniform1i(U.uTaoistAlb, 3)
     gl.uniform1i(U.uTaoistNrm, 4)
+    pass = createPixelPass(gl, compile)
+    L = pass.layout(cv.width, cv.height, 0)
   }
 
   function resize() {
@@ -81,12 +87,13 @@ const StormGL = (() => {
     if (cv.width !== w || cv.height !== h) {
       cv.width = w
       cv.height = h
-      gl.viewport(0, 0, w, h)
     }
   }
 
-  function aspect() {
-    return cv.width / Math.max(1, cv.height)
+  // 计算本帧统一美术像素网格（逻辑坐标 = 美术像素）
+  function layout(cinematic) {
+    L = pass.layout(cv.width, cv.height, cinematic)
+    return L
   }
 
   function v3(name, arr) {
@@ -94,7 +101,9 @@ const StormGL = (() => {
   }
 
   function render(p) {
-    gl.uniform2f(U.uRes, cv.width, cv.height)
+    pass.begin(L)
+    gl.useProgram(prog)
+    gl.uniform2f(U.uRes, L.artW, L.artH)
     gl.uniform2f(U.uLogical, p.logW, p.logH)
     gl.uniform4f(U.uBoatRect, p.boatX, p.boatY, p.boatW, p.boatH)
     gl.uniform1f(U.uBoatPitch, p.boatPitch)
@@ -129,7 +138,8 @@ const StormGL = (() => {
     gl.uniform1f(U.uSunGlow, th.sunGlow || 0)
 
     gl.drawArrays(gl.TRIANGLES, 0, 3)
+    pass.present(L, cv.width, cv.height)
   }
 
-  return { init, resize, render, aspect }
+  return { init, resize, render, layout }
 })()

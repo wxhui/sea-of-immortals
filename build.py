@@ -21,8 +21,9 @@ def build() -> None:
     html = (src / "page.html").read_text(encoding="utf-8")
     css = (src / "styles.css").read_text(encoding="utf-8").strip()
     frag = (src / "shaders/storm.frag").read_text(encoding="utf-8").strip()
+    upfrag = (src / "shaders/upscale.frag").read_text(encoding="utf-8").strip()
 
-    js_order = ["themes.js", "stormgl.js", "main.js"]
+    js_order = ["themes.js", "pixelpass.js", "stormgl.js", "main.js"]
     chunks = []
     for name in js_order:
         body = (src / "js" / name).read_text(encoding="utf-8").strip()
@@ -36,6 +37,7 @@ def build() -> None:
 
     html = inject(html, "/*CSS*/", css)
     html = inject(html, "/*FRAG*/", frag)
+    html = inject(html, "/*UPFRAG*/", upfrag)
     html = inject(html, "/*APP*/", app)
 
     out = ROOT / "index.html"

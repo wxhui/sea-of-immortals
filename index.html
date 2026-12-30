@@ -916,6 +916,25 @@ void main() {
 
   frag = vec4(sat(col.r), sat(col.g), sat(col.b), 1.0);
 }</script>
+  <script type="x-shader/x-fragment" id="upscale-frag">#version 300 es
+precision highp float;
+
+// 统一像素网格放大：整数倍时为严格最近邻；运镜过渡的非整数倍时用"锐利双线性"只柔化 1 个物理像素宽的格缝
+uniform sampler2D uArt;   // 低分辨率美术帧（LINEAR 过滤）
+uniform vec2 uArtSize;    // 实际使用的美术像素尺寸
+uniform vec2 uTexSize;    // 帧缓冲纹理分配尺寸
+uniform vec2 uOffset;     // 居中裁切偏移（物理像素）
+uniform float uScale;     // 1 美术像素 = uScale 物理像素
+
+out vec4 frag;
+
+void main() {
+  vec2 p = (gl_FragCoord.xy + uOffset) / uScale - 0.5;
+  vec2 i = floor(p);
+  vec2 f = clamp((fract(p) - 0.5) * uScale + 0.5, 0.0, 1.0);
+  vec2 texel = clamp(i + 0.5 + f, vec2(0.5), uArtSize - 0.5);
+  frag = vec4(texture(uArt, texel / uTexSize).rgb, 1.0);
+}</script>
   <script>(function(){
 'use strict';
 
@@ -1186,12 +1205,88 @@ const Themes = (() => {
   return { ORDER, PRESETS, sunArcPos, sampleDayCycle, clone, blendToObj }
 })()
 
+// === pixelpass.js ===
+// 统一像素网格通道：场景先渲染进低分辨率美术帧缓冲，再整数倍放大到屏幕
+function createPixelPass(gl, compile) {
+  const pg = gl.createProgram()
+  gl.attachShader(
+    pg,
+    compile(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){gl_Position=vec4(vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.,0.,1.);}'),
+  )
+  gl.attachShader(pg, compile(gl.FRAGMENT_SHADER, document.getElementById('upscale-frag').textContent.trim()))
+  gl.linkProgram(pg)
+  if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pg))
+  const U = {}
+  for (const n of ['uArt', 'uArtSize', 'uTexSize', 'uOffset', 'uScale']) U[n] = gl.getUniformLocation(pg, n)
+
+  const UNIT = 7
+  const fbo = gl.createFramebuffer()
+  const tex = gl.createTexture()
+  let texW = 0
+  let texH = 0
+
+  function ensure(w, h) {
+    if (w <= texW && h <= texH) return
+    texW = Math.max(w, texW)
+    texH = Math.max(h, texH)
+    gl.activeTexture(gl.TEXTURE0 + UNIT)
+    gl.bindTexture(gl.TEXTURE_2D, tex)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, texW, texH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0)
+  }
+
+  // 按屏幕短边计算整数放大倍率；cinematic=1 时美术画布放大约 1.5 倍（宽广留白）
+  function layout(physW, physH, cinematic) {
+    const landscape = physW > physH
+    const shortTarget = landscape ? 160 : 180
+    const s0 = Math.max(1, Math.round(Math.min(physW, physH) / shortTarget))
+    const s1 = Math.max(1, Math.round(s0 / 1.5))
+    const k = Math.min(1, Math.max(0, cinematic))
+    const scale = k < 0.002 ? s0 : k > 0.998 ? s1 : s0 + (s1 - s0) * k
+    const artW = Math.ceil(physW / scale)
+    const artH = Math.ceil(physH / scale)
+    const offX = Math.floor((artW * scale - physW) / 2)
+    const offY = Math.floor((artH * scale - physH) / 2)
+    return { artW, artH, scale, offX, offY }
+  }
+
+  function begin(L) {
+    ensure(L.artW, L.artH)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
+    gl.viewport(0, 0, L.artW, L.artH)
+  }
+
+  function present(L, physW, physH) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.viewport(0, 0, physW, physH)
+    gl.useProgram(pg)
+    gl.activeTexture(gl.TEXTURE0 + UNIT)
+    gl.bindTexture(gl.TEXTURE_2D, tex)
+    gl.uniform1i(U.uArt, UNIT)
+    gl.uniform2f(U.uArtSize, L.artW, L.artH)
+    gl.uniform2f(U.uTexSize, texW, texH)
+    gl.uniform2f(U.uOffset, L.offX, L.offY)
+    gl.uniform1f(U.uScale, L.scale)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+  }
+
+  return { layout, begin, present }
+}
+
 // === stormgl.js ===
 // WebGL 2 电影引擎渲染器：加载古舟 3 通道 + 独立四态道士 2 通道贴图并驱动统一着色器
 const StormGL = (() => {
   const cv = document.getElementById('view')
   const gl = cv.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true })
   const U = {}
+  let prog = null
+  let pass = null
+  let L = null
 
   function compile(type, src) {
     const s = gl.createShader(type)
@@ -1236,6 +1331,7 @@ const StormGL = (() => {
     gl.linkProgram(pg)
     if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pg))
     gl.useProgram(pg)
+    prog = pg
 
     const n = gl.getProgramParameter(pg, gl.ACTIVE_UNIFORMS)
     for (let i = 0; i < n; i++) {
@@ -1260,6 +1356,8 @@ const StormGL = (() => {
     gl.uniform1i(U.uEmissive, 2)
     gl.uniform1i(U.uTaoistAlb, 3)
     gl.uniform1i(U.uTaoistNrm, 4)
+    pass = createPixelPass(gl, compile)
+    L = pass.layout(cv.width, cv.height, 0)
   }
 
   function resize() {
@@ -1270,12 +1368,13 @@ const StormGL = (() => {
     if (cv.width !== w || cv.height !== h) {
       cv.width = w
       cv.height = h
-      gl.viewport(0, 0, w, h)
     }
   }
 
-  function aspect() {
-    return cv.width / Math.max(1, cv.height)
+  // 计算本帧统一美术像素网格（逻辑坐标 = 美术像素）
+  function layout(cinematic) {
+    L = pass.layout(cv.width, cv.height, cinematic)
+    return L
   }
 
   function v3(name, arr) {
@@ -1283,7 +1382,9 @@ const StormGL = (() => {
   }
 
   function render(p) {
-    gl.uniform2f(U.uRes, cv.width, cv.height)
+    pass.begin(L)
+    gl.useProgram(prog)
+    gl.uniform2f(U.uRes, L.artW, L.artH)
     gl.uniform2f(U.uLogical, p.logW, p.logH)
     gl.uniform4f(U.uBoatRect, p.boatX, p.boatY, p.boatW, p.boatH)
     gl.uniform1f(U.uBoatPitch, p.boatPitch)
@@ -1318,9 +1419,10 @@ const StormGL = (() => {
     gl.uniform1f(U.uSunGlow, th.sunGlow || 0)
 
     gl.drawArrays(gl.TRIANGLES, 0, 3)
+    pass.present(L, cv.width, cv.height)
   }
 
-  return { init, resize, render, aspect }
+  return { init, resize, render, layout }
 })()
 
 // === main.js ===
@@ -1328,6 +1430,7 @@ const StormGL = (() => {
 const $ = (id) => document.getElementById(id)
 const stageEl = $('stage')
 const BOAT_ASPECT = 201 / 300
+const BOAT_ART_W = 144 // 古舟原生美术像素宽度（1:1 绘制，不随运镜缩放）
 const keys = Object.create(null)
 const POSE_NAMES = ['站立观海', '盘坐吐纳', '倚舷小憩', '孤舟垂钓']
 const POSE_MAP = { stand: 0, sit: 1, lie: 2, fish: 3 }
@@ -1590,16 +1693,16 @@ function tick(ms) {
 
   app.cinematic += (app.cinematicTarget - app.cinematic) * (1 - Math.exp(-dt * 1.9))
 
-  const logH = app.landscape ? 248 : 590
-  const logW = Math.max(220, Math.round(logH * StormGL.aspect()))
+  // 统一美术像素网格：宽广留白时画布变大，古舟保持原生像素尺寸
+  const L = StormGL.layout(app.cinematic)
+  const logW = L.artW
+  const logH = L.artH
   const horizonPx = Math.round(logH * horizonN)
 
-  const closeW = app.landscape ? 264 : 224
-  const wideW = app.landscape ? 176 : 152
-  const boatW = closeW * (1 - app.cinematic) + wideW * app.cinematic
+  const boatW = BOAT_ART_W
   const boatH = boatW * BOAT_ASPECT
-  const boatX = logW * (app.landscape ? (0.40 + app.cinematic * 0.03) : (0.46 - app.cinematic * 0.03))
-  const boatY = horizonPx - boatH * 0.5 + 4 + app.bobY
+  const boatX = Math.round(logW * (app.landscape ? (0.40 + app.cinematic * 0.03) : (0.46 - app.cinematic * 0.03)))
+  const boatY = Math.round(horizonPx - boatH * 0.5 + 3 + app.bobY)
 
   StormGL.render({
     logW,
