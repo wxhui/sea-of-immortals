@@ -34,10 +34,10 @@ function createPixelPass(gl, compile) {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0)
   }
 
-  // 按屏幕短边计算整数放大倍率；cinematic=1 时美术画布放大约 1.5 倍（宽广留白）
+  // 按屏幕短边计算整数放大倍率；横屏放大画幅(240高)缩小船占比，防止垂钓切船并展开宽阔海底
   function layout(physW, physH, cinematic) {
     const landscape = physW > physH
-    const shortTarget = landscape ? 160 : 180
+    const shortTarget = landscape ? 240 : 180
     const s0 = Math.max(1, Math.round(Math.min(physW, physH) / shortTarget))
     const s1 = Math.max(1, Math.round(s0 / 1.5))
     const k = Math.min(1, Math.max(0, cinematic))

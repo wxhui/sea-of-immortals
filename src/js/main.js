@@ -205,7 +205,7 @@ function tick(ms) {
   const diveTarget = app.pose === 3 ? 1 : 0
   app.dive += (diveTarget - app.dive) * (1 - Math.exp(-dt * 3.2))
   const baseHorizonN = app.landscape ? 0.72 : 0.70
-  const diveHorizonN = app.landscape ? 0.40 : 0.36
+  const diveHorizonN = app.landscape ? 0.44 : 0.36
   const horizonN = baseHorizonN + (diveHorizonN - baseHorizonN) * app.dive
   const blendRate = 1 - Math.exp(-dt * 2.4)
 
