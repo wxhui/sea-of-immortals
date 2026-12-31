@@ -138,16 +138,21 @@ function bindUI() {
 
   const view = $('view')
   let lastTap = 0
+  let downMs = 0
   view.addEventListener('pointerdown', (e) => {
-    const r = view.getBoundingClientRect()
-    app.touchSteer = (e.clientX - r.left) / r.width < 0.5 ? -1 : 1
-    app.anchored = false
+    downMs = performance.now()
+    if (!GamePlay.isFishing()) {
+      const r = view.getBoundingClientRect()
+      app.touchSteer = (e.clientX - r.left) / r.width < 0.5 ? -1 : 1
+      app.anchored = false
+    }
   })
   const stop = () => (app.touchSteer = 0)
   view.addEventListener('pointerup', () => {
     stop()
     const now = performance.now()
-    if (now - lastTap < 300) {
+    if (now - downMs < 240) GamePlay.onCanvasTap()
+    if (!GamePlay.isFishing() && now - lastTap < 300) {
       toggleClean()
       lastTap = 0
     } else lastTap = now

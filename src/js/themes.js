@@ -21,7 +21,7 @@ const Themes = (() => {
       rimCol: [1.15, 0.72, 0.34],
       sunCol: [1.55, 0.96, 0.44],
       arcPhase: 0.14, // 偏右刚跃出海面，继续向左缓缓升起
-      sunSize: 0.024,
+      sunSize: 0.029,
       sunGlow: 0.92,
       isMoon: 0,
       lamp: 0.0, // 白昼/日出不亮灯
@@ -52,7 +52,7 @@ const Themes = (() => {
       rimCol: [1.28, 1.22, 0.96],
       sunCol: [1.72, 1.62, 1.28],
       arcPhase: 0.48, // 中天高悬，继续缓缓向西偏移
-      sunSize: 0.020,
+      sunSize: 0.024,
       sunGlow: 1.0,
       isMoon: 0,
       lamp: 0.0,
@@ -83,7 +83,7 @@ const Themes = (() => {
       rimCol: [1.32, 0.58, 0.22],
       sunCol: [1.62, 0.68, 0.22],
       arcPhase: 0.86, // 偏左低垂西沉
-      sunSize: 0.028,
+      sunSize: 0.031,
       sunGlow: 0.96,
       isMoon: 0,
       lamp: 0.0, // 日落余晖犹存，未入夜不亮灯
@@ -113,7 +113,7 @@ const Themes = (() => {
       rimCol: [0.28, 0.40, 0.60],
       sunCol: [0.54, 0.70, 0.96],
       arcPhase: 0.32, // 皎月自右向中天缓移
-      sunSize: 0.023,
+      sunSize: 0.027,
       sunGlow: 0.35,
       isMoon: 1,
       lamp: 1.0, // 夜晚亮船首孤灯！

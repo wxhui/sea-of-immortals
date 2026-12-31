@@ -31,19 +31,13 @@ const GamePlay = (() => {
     const s = GameState.S
     const r = GameData.REALMS[s.realm]
     const st = GameState.stats()
-    $('realmSeal').textContent = r.seal
     $('realmName').textContent = r.name
     $('powerText').textContent = `战 ${st.power}`
     $('qiFill').style.width = `${Math.min(100, (s.qi / r.needQi) * 100)}%`
     $('baitNum').textContent = `${s.bait}`
     $('stoneNum').textContent = `${s.stone}`
     $('btnAutoFish').classList.toggle('active', s.autoFish)
-
-    if (P.mode === 'fish') {
-      $('ctaMainText').textContent = P.bigPullTimer > 0 ? '大力收竿' : (P.castTimer > 0 ? '引灵中…' : '起竿引灵')
-    } else {
-      $('ctaMainText').textContent = '引灵垂钓'
-    }
+    $('btnAutoFish').classList.toggle('hidden', P.mode !== 'fish')
   }
 
   function renderGearDrawer() {
@@ -56,7 +50,7 @@ const GamePlay = (() => {
       const tier = GameData.TIERS[it.tier]
       const cell = document.createElement('div')
       cell.className = 'gear-cell'
-      cell.style.borderColor = tier.color + '66'
+      cell.style.borderLeftColor = tier.color + 'aa'
       cell.innerHTML =
         `<div class="gear-cell-slot">${slot.label} · <span style="color:${tier.color}">${tier.name}</span></div>` +
         `<div class="gear-cell-name">${it.name}</div>` +
@@ -212,10 +206,6 @@ const GamePlay = (() => {
     GameState.load()
     if (GameState.S.offlineNote) toast(GameState.S.offlineNote, 3.6)
 
-    $('btnMainAction').onclick = () => {
-      if (P.mode !== 'fish') { setMode('fish'); startCast() }
-      else startCast()
-    }
     $('btnEquip').onclick = () => {
       SoundFX.click()
       const res = GameState.equipPending()
@@ -264,12 +254,18 @@ const GamePlay = (() => {
       renderGearDrawer()
     }
 
-    document.querySelectorAll('.nav-tab').forEach((btn) => {
+    document.querySelectorAll('.nav-tab[data-tab]').forEach((btn) => {
       btn.onclick = () => {
         SoundFX.click()
         const tab = btn.dataset.tab
         if (tab === 'cult') { setMode('cult'); openPanel('pose') }
-        else if (tab === 'fish') { setMode('fish') }
+        else if (tab === 'fish') {
+          if (P.mode !== 'fish') {
+            setMode('fish')
+            toast('轻点画面任意处即可起竿引灵', 2.0)
+          }
+          startCast()
+        }
         else if (tab === 'gear') { openPanel('gear') }
         else if (tab === 'sky') { openPanel('sky') }
       }
@@ -324,5 +320,10 @@ const GamePlay = (() => {
     }
   }
 
-  return { bind, tick, setMode, setVertPoem, syncTopHud }
+  function onCanvasTap() {
+    if (P.activePanel) { openPanel(null); return }
+    if (P.mode === 'fish') startCast()
+  }
+
+  return { bind, tick, setMode, setVertPoem, syncTopHud, onCanvasTap, isFishing: () => P.mode === 'fish' }
 })()

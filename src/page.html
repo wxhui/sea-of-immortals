@@ -14,73 +14,72 @@
     <div class="letterbox top" aria-hidden="true"></div>
     <div class="letterbox bottom" aria-hidden="true"></div>
 
-    <!-- 顶部无厚墙轻盈像素状态条 -->
+    <!-- 顶部极简无框纯文字状态（0 方框，天空星空完全透出） -->
     <header id="masthead">
       <div class="cult-strip">
-        <span class="px-seal" id="realmSeal">武</span>
-        <div class="cult-info">
-          <div class="cult-line">
-            <span id="realmName">武道绝巅</span>
-            <span class="cult-pow" id="powerText">战 120</span>
-          </div>
-          <div class="px-bar"><i id="qiFill"></i></div>
-          <div class="res-line">
-            <span>饵 <b id="baitNum">48</b></span>
-            <span>石 <b id="stoneNum">0</b></span>
-            <span id="distReadout">0.0 里</span>
-          </div>
+        <div class="cult-line">
+          <span id="realmName">武道绝巅</span>
+          <span class="cult-pow" id="powerText">战 120</span>
+        </div>
+        <div class="qi-line"><i id="qiFill"></i></div>
+        <div class="res-line">
+          <span>饵 <b id="baitNum">48</b></span>
+          <span>石 <b id="stoneNum">0</b></span>
+          <span id="distReadout">0.0 里</span>
         </div>
       </div>
       <div class="top-tools">
-        <button type="button" class="px-mini" id="btnOrient" title="横竖屏">横</button>
-        <button type="button" class="px-mini" id="btnHide" title="净屏">净</button>
+        <button type="button" class="txt-tool" id="btnOrient" title="横竖屏">横</button>
+        <button type="button" class="txt-tool" id="btnHide" title="净屏">净</button>
       </div>
     </header>
 
-    <!-- 右侧东方竖排短题 -->
+    <!-- 右侧东方竖排无框诗句 -->
     <aside id="vertScroll" aria-hidden="true">
       <span class="vert-stamp" id="seaStamp">日出</span>
       <span class="vert-text" id="vertPoem">一叶扁舟独问道</span>
     </aside>
 
-    <!-- 海面顿悟像素光印 -->
+    <!-- 海面顿悟无框微光字 -->
     <button type="button" id="epiphanyOrb" class="epiphany-orb hidden" aria-label="顿悟">悟</button>
 
-    <!-- 实景战斗极简像素血条与破招印 -->
+    <!-- 实景战斗无框细血线与破招飘字 -->
     <section id="combatHud" class="combat-hud hidden" aria-live="polite">
       <div class="hp-col">
         <span class="hp-name">孤舟剑客</span>
         <div class="hp-track"><i id="playerHpFill"></i></div>
       </div>
-      <span class="vs-seal">斩</span>
+      <span class="vs-txt">斩</span>
       <div class="hp-col right">
         <span class="hp-name" id="enemyName">东海浪寇</span>
         <div class="hp-track enemy"><i id="enemyHpFill"></i></div>
       </div>
     </section>
-    <button type="button" id="parryBtn" class="parry-btn hidden">破招一剑</button>
+    <button type="button" id="parryBtn" class="parry-btn hidden">— 破招一剑 —</button>
 
-    <!-- 极速出货轻盈像素水墨签 -->
-    <section id="lootCard" class="px-panel loot-card hidden" aria-live="polite">
+    <!-- 极速出货轻纱古卷签（无方框，仅上下细金线） -->
+    <section id="lootCard" class="scroll-sheet loot-card hidden" aria-live="polite">
       <div class="loot-head">
         <span class="loot-tier" id="lootTier">灵品</span>
+        <span class="loot-dot">·</span>
         <span class="loot-slot" id="lootSlot">佩剑</span>
       </div>
       <div class="loot-name" id="lootName">青锋寒铁剑</div>
       <div class="loot-stat" id="lootStat">攻+18 · 暴+4%</div>
       <div class="loot-diff" id="lootDiff">战力 +26</div>
       <div class="loot-actions">
-        <button type="button" class="px-btn" id="btnMelt">化灵</button>
-        <button type="button" class="px-btn red" id="btnEquip">换上</button>
+        <button type="button" class="txt-act" id="btnMelt">化灵</button>
+        <span class="act-sep">|</span>
+        <button type="button" class="txt-act accent" id="btnEquip">换上</button>
       </div>
     </section>
 
-    <!-- 轻盈像素浮动提示 -->
+    <!-- 轻纱浮动提示 -->
     <div id="toastMsg" class="toast-msg hidden"></div>
 
-    <!-- 折叠次级微条：天象 / 姿态（回归极轻半透像素美学） -->
+    <!-- 折叠无框次级纯字行：天象 / 姿态 -->
     <div id="subDrawer" class="sub-drawer hidden">
-      <div class="px-strip hidden" id="weatherDock">
+      <div class="txt-strip hidden" id="weatherDock">
         <button type="button" data-w="sunrise" class="active">日出</button>
         <button type="button" data-w="sun">烈日</button>
         <button type="button" data-w="sunset">日落</button>
@@ -89,7 +88,7 @@
         <button type="button" data-w="storm">暴雨</button>
         <button type="button" id="btnBolt">引雷</button>
       </div>
-      <div class="px-strip hidden" id="poseDock">
+      <div class="txt-strip hidden" id="poseDock">
         <button type="button" data-p="0">立</button>
         <button type="button" data-p="1" class="active">坐</button>
         <button type="button" data-p="2">卧</button>
@@ -97,8 +96,8 @@
       </div>
     </div>
 
-    <!-- 6 槽人舟像素卷轴面板 -->
-    <section id="gearDrawer" class="px-panel gear-drawer hidden" aria-label="人舟道场">
+    <!-- 6 槽人舟轻纱卷轴（无方框硬格） -->
+    <section id="gearDrawer" class="scroll-sheet gear-drawer hidden" aria-label="人舟道场">
       <div class="drawer-head">
         <span>人舟</span>
         <span class="drawer-sub" id="gearSub">攻 24 · 血 180</span>
@@ -106,25 +105,21 @@
       </div>
       <div class="gear-grid" id="gearGrid"></div>
       <div class="drawer-foot">
-        <button type="button" class="px-btn" id="btnBreak">渡劫破境</button>
-        <button type="button" class="px-btn" id="btnRefine">祭炼灵竿</button>
+        <button type="button" class="txt-act accent" id="btnBreak">渡劫破境</button>
+        <span class="act-sep">|</span>
+        <button type="button" class="txt-act" id="btnRefine">祭炼灵竿</button>
       </div>
     </section>
 
-    <!-- 底部轻盈悬浮像素印 + 极简透底导航（不占满宽黑条） -->
+    <!-- 底部唯一极简单行纯文字导航（0 方框、0 大按钮、几乎零遮挡） -->
     <footer id="dockWrap">
-      <div class="action-row">
-        <button type="button" class="px-side" id="btnAutoFish" title="龟息托管">托管</button>
-        <button type="button" class="px-cta" id="btnMainAction">
-          <span id="ctaMainText">引灵垂钓</span>
-        </button>
-        <button type="button" class="px-side" id="btnBattle" title="巡海除妖">巡海</button>
-      </div>
-      <nav class="px-nav" aria-label="主导航">
+      <nav class="bare-nav" aria-label="主导航">
         <button type="button" class="nav-tab active" data-tab="cult">修炼</button>
         <button type="button" class="nav-tab" data-tab="fish">垂钓</button>
+        <button type="button" class="nav-tab" id="btnBattle">巡海</button>
         <button type="button" class="nav-tab" data-tab="gear">人舟</button>
         <button type="button" class="nav-tab" data-tab="sky">天象</button>
+        <button type="button" class="nav-tab hidden" id="btnAutoFish">托管</button>
       </nav>
     </footer>
   </main>
