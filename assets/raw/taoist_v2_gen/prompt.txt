@@ -1,0 +1,17 @@
+Create a crisp 2D indie-game pixel art character sprite sheet in a clean 2x2 grid on a 100% solid flat pure magenta background (#FF00FF). ZERO text, ZERO labels, ZERO grid lines, ZERO frames, ZERO ground shadows, ZERO floor.
+
+Character design (must stay 100% identical across all 4 poses — iconic Chinese wuxia swordmaster seeking immortality):
+- High-contrast elegant Eastern palette (NEVER muddy grey):
+  - Wide warm pale-bamboo conical hat (douli, #DFC28C / #B3905E)
+  - Crisp IVORY-WHITE inner Taoist robe (#EDE6D6 / #C8C0B0) contrasted with a flowing INK-BLACK outer cloak/mantle (#1B222C / #2F3A48)
+  - A refined muted VERMILION-RED waist sash & sword tassel accent (#C93F35)
+  - An ancient Chinese straight jian sword slung diagonally across the back, dark boots.
+- Crisp authentic medium-resolution pixel art clusters (designed for 32x32 logical pixel grid per pose), 100% FLAT NEUTRAL EVEN LIGHTING (zero dramatic baked shadows), 100% strict flat side-profile facing LEFT in every pose, consistent character scale across all 4 quadrants with generous empty magenta space between sprites.
+
+Exact 2x2 layout (facing LEFT):
+- Top-left quadrant: STANDING pose, poised wuxia swordsman gazing calmly forward-left, one hand near sword hilt, ink-black cloak trailing subtly behind, ivory-white robe clearly visible.
+- Top-right quadrant: SITTING MEDITATION pose, upright cross-legged lotus meditation with hands in Daoist mudra on knees, sword behind back, peaceful noble silhouette.
+- Bottom-left quadrant: RECLINING / RESTING pose, relaxed half-reclining side rest leaning on one elbow with one knee bent up, bamboo hat tilted slightly forward.
+- Bottom-right quadrant: FISHING pose, seated low leaning slightly forward holding a short bamboo fishing rod grip angled forward-left.
+
+Strict technical rule: 100% uniform solid pure magenta (#FF00FF) background everywhere outside the 4 sprites. ZERO blur, ZERO anti-aliasing, ZERO vignette, ZERO water.

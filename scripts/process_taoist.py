@@ -5,12 +5,12 @@ from PIL import Image
 from scipy.ndimage import label
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "assets/raw/taoist_gen/generated.jpg"
+SRC = ROOT / "assets/raw/taoist_v2_gen/generated.jpg"
 OUT_DIR = ROOT / "assets/sprites"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 CELL = 32
-STAND_H = 25
-PALETTE_COLORS = 20
+STAND_H = 27
+PALETTE_COLORS = 24
 
 
 def cutout_quadrant(im: Image.Image) -> Image.Image:
@@ -28,10 +28,12 @@ def cutout_quadrant(im: Image.Image) -> Image.Image:
     alpha[near & (~is_bg) & (mag > 18.0)] = 0.0
 
     vis = alpha > 0.5
-    spill = vis & (mag > 6.0)
+    # 保护朱红腰带与剑穗（r 高、g/b 低），仅对真正偏洋红的溢色像素去溢色
+    is_red_accent = (r > 130.0) & (r > b + 45.0) & (r > g + 35.0)
+    spill = vis & (~is_red_accent) & (mag > 12.0)
     lum = 0.299 * r + 0.587 * g + 0.114 * b
-    arr[spill, 0] = np.clip(lum[spill] * 0.88, 0, 255)
-    arr[spill, 1] = np.clip(lum[spill] * 0.90, 0, 255)
+    arr[spill, 0] = np.clip(lum[spill] * 0.92, 0, 255)
+    arr[spill, 1] = np.clip(lum[spill] * 0.92, 0, 255)
     arr[spill, 2] = np.clip(lum[spill] * 0.92, 0, 255)
     arr[..., 3] = np.where(vis, 255.0, 0.0)
     arr[~vis, :3] = 0.0
@@ -40,13 +42,10 @@ def cutout_quadrant(im: Image.Image) -> Image.Image:
 
 
 def quantize_flat(rgba: np.ndarray, k: int) -> np.ndarray:
-    """适度抬亮暗部并压缩烘焙明暗为平光固有色，再限色量化到 k 色。"""
+    """保持素白/玄墨/朱红高对比平光固有色，干净限色量化到 k 色。"""
     out = rgba.copy()
     mask = out[..., 3] > 128
-    rgb = out[mask, :3].astype(np.float32) / 255.0
-    # 柔和提亮暗部，使道袍在日出与星夜下都清晰可读
-    rgb = np.clip(np.power(rgb, 0.82) * 1.12 + 0.04, 0.0, 1.0)
-    pts = (rgb * 255.0).astype(np.uint8)
+    pts = out[mask, :3]
     strip = Image.fromarray(pts.reshape(1, -1, 3), "RGB")
     q = strip.quantize(colors=k, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
     out[mask, :3] = np.array(q).reshape(-1, 3)
@@ -91,13 +90,15 @@ def process() -> None:
         if nw > CELL - 2:
             fix = (CELL - 2) / float(nw)
             nw, nh = CELL - 2, max(1, round(nh * fix))
-        arr = np.array(cut.resize((nw, nh), Image.Resampling.BOX), dtype=np.float32)
-        mask = arr[..., 3] >= 108.0
+        # 略提升像素对比度并强化轮廓边缘清晰度，防止素白袍在浅背景下发糊
+        arr = np.array(cut.resize((nw, nh), Image.Resampling.LANCZOS), dtype=np.float32)
+        mask = arr[..., 3] >= 120.0
         frac = np.clip(arr[..., 3] / 255.0, 0.45, 1.0)
         for ch in range(3):
             arr[mask, ch] = np.clip(arr[mask, ch] / frac[mask], 0, 255)
         mag = np.minimum(arr[..., 0], arr[..., 2]) - arr[..., 1]
-        fix_m = mask & (mag > 12.0)
+        is_red_a = (arr[..., 0] > 125.0) & (arr[..., 0] > arr[..., 2] + 40.0)
+        fix_m = mask & (~is_red_a) & (mag > 12.0)
         lum = 0.299 * arr[..., 0] + 0.587 * arr[..., 1] + 0.114 * arr[..., 2]
         arr[fix_m, 0] = lum[fix_m] * 0.88
         arr[fix_m, 1] = lum[fix_m] * 0.90
@@ -113,6 +114,16 @@ def process() -> None:
             keep = labeled == int(sizes.argmax())
             arr[~keep] = [0.0, 0.0, 0.0, 0.0]
             mask = keep
+
+        # 给素白外边缘 1px 压出与古舟同色系的暖棕暗边，确保明暗背景下轮廓都极清晰
+        mp = np.pad(mask, 1, mode="constant", constant_values=False)
+        edge = mask & (~(mp[:-2, 1:-1] & mp[2:, 1:-1] & mp[1:-1, :-2] & mp[1:-1, 2:]))
+        edge_lum = 0.299 * arr[..., 0] + 0.587 * arr[..., 1] + 0.114 * arr[..., 2]
+        bright_edge = edge & (edge_lum > 120.0)
+        arr[bright_edge, 0] *= 0.56
+        arr[bright_edge, 1] *= 0.52
+        arr[bright_edge, 2] *= 0.48
+        arr[edge & (~bright_edge), :3] *= 0.78
 
         clean = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGBA")
         ox = idx * CELL + (CELL - nw) // 2 + (2 if idx == 3 else 0)

@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 2,
+  "provider": "gemini",
+  "kind": "image",
+  "route": "rest",
+  "apiBase": "https://generativelanguage.googleapis.com/v1beta",
+  "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent",
+  "requestedModel": "gemini-nano-banana-3",
+  "options": {
+    "model": "gemini-nano-banana-3",
+    "generationConfig": {
+      "responseModalities": [
+        "IMAGE"
+      ],
+      "imageConfig": {
+        "aspectRatio": "1:1",
+        "imageSize": "1K"
+      }
+    }
+  },
+  "promptSha256": "93edd55120c436fd246cf4625408c056d045ccb1f56981ee1d277bac67329912",
+  "references": [],
+  "lastFrame": null,
+  "keyEnv": "GOOGLE_API_KEY or GEMINI_API_KEY",
+  "paidRequests": 1,
+  "automaticPostRetries": 0,
+  "outDir": "/Users/wangxiaohui/Documents/AI/project/little/sea-of-immortals/assets/raw/taoist_v2_gen",
+  "execution": "execute",
+  "capability": {
+    "verifiedAt": "2026-12-15",
+    "docs": [
+      "https://ai.google.dev/gemini-api/docs/generate-content/image-generation"
+    ],
+    "async": false
+  },
+  "pricing": {
+    "unit": "output_image",
+    "quantity": 1,
+    "qualifiers": {
+      "resolution": "1K"
+    },
+    "inputs": null,
+    "note": "thinking and text tokens are not included; input image tokens are not included"
+  },
+  "fingerprint": "420a8301ab6b9b084a2460b5c7bb1d5f827e1a39d8e3364ea9e5e73e6d5bd92e",
+  "estimate": {
+    "usd": null,
+    "currency": "USD",
+    "basis": "unpriced: no verified price row for gemini/gemini-nano-banana-3 output_image(resolution=1K)",
+    "pricesVersion": "2026-10-06",
+    "items": []
+  },
+  "consent": {
+    "provider": "gemini",
+    "model": "gemini-nano-banana-3",
+    "calls": 1,
+    "estimateUsd": null,
+    "apiHost": "generativelanguage.googleapis.com"
+  },
+  "status": "done",
+  "clientRequestId": "cd224a0f3a1948c8a253910ce4df9442",
+  "receipt": {
+    "startedAt": "2026-12-31T13:00:18.261Z",
+    "submittedAt": "2026-12-31T13:00:18.262Z",
+    "completedAt": "2026-12-31T13:00:39.494Z",
+    "wallMs": 21233,
+    "providerMs": 21217,
+    "attempt": 1,
+    "purpose": "v2 high-contrast ivory-white and ink-black wuxia taoist 4 poses",
+    "toolVersion": "generate_media/0.6.0",
+    "outcomeCode": "ok"
+  },
+  "ledger": {
+    "projectDir": "/Users/wangxiaohui/Documents/AI/project/little/sea-of-immortals",
+    "reservationId": "91bc9aef1ab54dd6b084632ae01e7ebe",
+    "status": "done"
+  },
+  "artifact": {
+    "path": "generated.jpg",
+    "bytes": 490117,
+    "sha256": "bf1e07ed8388a86e63214cfc40b02f08959bc2c312662d0d6b2a27cbbd352519",
+    "size": [
+      1024,
+      1024
+    ],
+    "format": "JPEG",
+    "hasAlphaChannel": false
+  },
+  "returnedModel": "gemini-nano-banana-3",
+  "providerUsage": {
+    "input_tokens": 508,
+    "output_tokens": 1120,
+    "thought_tokens": 2501,
+    "total_tokens": 4129
+  }
+}

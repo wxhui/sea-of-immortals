@@ -413,34 +413,41 @@ float pixelBirds(vec2 pix, float horizonPx) {
   return hit * step(pix.y, horizonPx - 6.0);
 }
 
-// 硬边错落像素云朵（恒定单调向左缓慢漂移，绝不左右倒退；云朵疏朗断开不连成深色死带！）
+// 硬边错落像素云朵（恒定单调向左缓慢漂移；太阳前自动留白清透，不挡朝阳！）
 vec4 pixelClouds(vec2 pix, float horizonPx) {
   if (pix.y >= horizonPx - 4.0) return vec4(0.0);
   vec2 ip = floor(pix);
-  // 严禁乘波动的 uWind*uTime（否则风弱时会倒退！），改为恒定单调缓慢漂移
   float wx1 = ip.x + uWorldX * 0.06 + uTime * 1.45;
   float wx2 = ip.x + uWorldX * 0.13 + uTime * 2.55;
 
-  // 云层 1：高空疏朗断开的小云团（加入大尺度聚散包络 break1，绝不连成一整条）
-  float band1 = exp(-pow((ip.y - horizonPx * 0.25) / (horizonPx * 0.11), 2.0));
-  float break1 = smoothstep(0.32, 0.72, vnoise(vec2(wx1 * 0.011 + 4.1, 2.3)));
-  float n1 = fbm(vec2(wx1 * 0.026, ip.y * 0.16)) * (0.65 + 0.35 * break1);
-  float c1 = step(0.64, n1 * 0.84 + band1 * 0.22);
+  // 太阳盘周围避让掩码（白昼/日出/日落时彻底清掉太阳前的横云带，画面清透大气！）
+  float sunClear = 1.0;
+  if (uSunCfg.z > 0.002 && uSunCfg.w < 0.5) {
+    vec2 sunC = floor(uSunCfg.xy * uLogical);
+    float radPx = max(6.0, uSunCfg.z * uLogical.y * 1.06);
+    float dSun = length((ip - sunC) * vec2(0.72, 1.0));
+    sunClear = smoothstep(radPx * 1.85, radPx * 3.10, dSun);
+  }
 
-  // 云层 2：中低空掠过日月的轻盈细云缕
-  float band2 = exp(-pow((ip.y - uSunCfg.y * uLogical.y - 2.0) / (horizonPx * 0.10), 2.0));
-  float break2 = smoothstep(0.28, 0.68, vnoise(vec2(wx2 * 0.014 + 13.7, 5.9)));
+  // 云层 1：高空疏朗断开的小云团
+  float band1 = exp(-pow((ip.y - horizonPx * 0.22) / (horizonPx * 0.10), 2.0));
+  float break1 = smoothstep(0.34, 0.74, vnoise(vec2(wx1 * 0.011 + 4.1, 2.3)));
+  float n1 = fbm(vec2(wx1 * 0.026, ip.y * 0.16)) * (0.65 + 0.35 * break1);
+  float c1 = step(0.65, n1 * 0.84 + band1 * 0.22) * sunClear;
+
+  // 云层 2：中低空轻盈远云（避开太阳盘，只在远方天际舒展）
+  float band2 = exp(-pow((ip.y - horizonPx * 0.44) / (horizonPx * 0.09), 2.0));
+  float break2 = smoothstep(0.32, 0.72, vnoise(vec2(wx2 * 0.014 + 13.7, 5.9)));
   float n2 = fbm(vec2(wx2 * 0.032 + 19.3, ip.y * 0.22 + 7.1)) * (0.68 + 0.32 * break2);
-  float c2 = step(0.64, n2 * 0.82 + band2 * 0.26);
+  float c2 = step(0.66, n2 * 0.82 + band2 * 0.22) * sunClear;
 
   float cloud = max(c1 * 0.72, c2);
   if (cloud < 0.05) return vec4(0.0);
-  // 明亮柔和的 2 档云色（不再出现压抑发黑的连体深云）
-  float hi = step(0.70, max(n1 * 0.84 + band1 * 0.22, n2 * 0.82 + band2 * 0.26));
+  float hi = step(0.71, max(n1 * 0.84 + band1 * 0.22, n2 * 0.82 + band2 * 0.22));
   vec3 cLo = mix(uSkyMid * 0.92, uSkyLow * 0.72, 0.35);
   vec3 cHi = mix(uSkyLow * 0.72, uCloudHi * 0.95, 0.55);
   vec3 cCol = mix(cLo, cHi, hi);
-  return vec4(cCol, cloud * (0.38 + 0.30 * c2));
+  return vec4(cCol, cloud * (0.36 + 0.26 * c2));
 }
 
 // 极稀疏远海淡墨仙岛（大部分航程虚无海天一色）
@@ -593,61 +600,73 @@ vec3 evalSky(vec2 suv, vec2 pix, float horizonN) {
   return bg;
 }
 
-// 近中景清晰跃水银豚（体长 ~13px，高跃 23px，亮银肚皮 + 青蓝脊背 + 醒目起落水花涟漪，0 扭曲）
-vec3 evalJumpingDolphin(vec2 ip, float seaY) {
-  float cycle = 9.0;
-  float t = mod(uTime + 1.8, cycle);
+// 近中景亮色跃水灵鱼（炽红/鎏金双色灵鲤，高跃 26px + 清晰白色水花柱与双圈涟漪，0 扭曲！）
+vec3 evalJumpingSpiritFish(vec2 ip, float seaY) {
+  float cycle = 7.5;
+  float t = mod(uTime + 1.4, cycle);
   if (t > 2.4) return vec3(0.0);
-  float seg = floor((uTime + 1.8) / cycle);
-  float startX = uLogical.x * (0.28 + hash12(vec2(seg, 4.7)) * 0.44);
-  float dir = hash12(vec2(seg, 9.1)) > 0.5 ? 1.0 : -1.0;
+  float seg = floor((uTime + 1.4) / cycle);
+  // 落在船身前方的近中景海面（偏右开阔处），清晰醒目！
+  float startX = uLogical.x * (0.36 + hash12(vec2(seg, 4.7)) * 0.34);
+  float dir = hash12(vec2(seg, 9.1)) > 0.45 ? 1.0 : -1.0;
   float jumpY = floor(seaY);
-  float bodyType = 0.0;
+  float bodyType = 0.0; // 1=炽红灵鳞背, 2=鎏金亮白腹与尾鳍
   float splash = 0.0;
 
-  if (t >= 0.12 && t <= 1.48) {
-    float p = (t - 0.12) / 1.36;
-    float px = floor(startX + dir * p * 44.0);
-    float py = floor(jumpY - 4.0 * p * (1.0 - p) * 23.0);
+  if (t >= 0.10 && t <= 1.42) {
+    float p = (t - 0.10) / 1.32;
+    float px = floor(startX + dir * p * 42.0);
+    float py = floor(jumpY - 4.0 * p * (1.0 - p) * 26.0);
     vec2 d = ip - vec2(px, py);
     d.x *= dir;
     if (abs(d.x) <= 7.0 && abs(d.y) <= 5.0 && ip.y <= jumpY) {
       if (p < 0.34) {
-        bool back = (d.x >= -4.0 && d.x <= 3.0 && abs(d.y + floor(d.x * 0.7)) <= 1.0)
-                 || (d.x == 0.0 && d.y == -2.0) || (d.x == -1.0 && d.y == -2.0)
-                 || (d.x == -5.0 && (d.y == 3.0 || d.y == 4.0));
-        bool belly = (d.x >= -2.0 && d.x <= 3.0 && d.y == -floor(d.x * 0.7) + 1.0);
-        if (belly) bodyType = 2.0; else if (back) bodyType = 1.0;
+        // 帧 0：昂首破水跃出
+        bool spine = (d.x >= -3.0 && d.x <= 4.0 && abs(d.y + floor(d.x * 0.65)) <= 1.0)
+                  || (d.x == 0.0 && d.y == -2.0);
+        bool gold  = (d.x >= -2.0 && d.x <= 3.0 && d.y == -floor(d.x * 0.65) + 1.0)
+                  || (d.x == -4.0 && (d.y == 2.0 || d.y == 3.0))
+                  || (d.x == -5.0 && (d.y == 2.0 || d.y == 4.0));
+        if (gold) bodyType = 2.0; else if (spine) bodyType = 1.0;
       } else if (p < 0.68) {
-        bool back = (d.x >= -4.0 && d.x <= 5.0 && d.y >= -1.0 && d.y <= 0.0)
-                 || (d.x >= -1.0 && d.x <= 1.0 && d.y == -2.0)
-                 || (d.x == 0.0 && d.y == -3.0)
-                 || (d.x == -5.0 && abs(d.y) <= 1.0) || (d.x == -6.0 && abs(d.y) == 2.0);
-        bool belly = (d.x >= -3.0 && d.x <= 4.0 && d.y == 1.0);
-        if (belly) bodyType = 2.0; else if (back) bodyType = 1.0;
+        // 帧 1：最高点舒展跃空（体长 ~14px，亮丽鱼身 + 舒展尾鳍）
+        bool spine = (d.x >= -3.0 && d.x <= 5.0 && d.y >= -1.0 && d.y <= 0.0)
+                  || (d.x >= -1.0 && d.x <= 2.0 && d.y == -2.0);
+        bool gold  = (d.x >= -2.0 && d.x <= 4.0 && d.y == 1.0)
+                  || (d.x == -4.0 && abs(d.y) <= 1.0)
+                  || (d.x == -5.0 && (abs(d.y) == 1.0 || abs(d.y) == 2.0))
+                  || (d.x == -6.0 && abs(d.y) == 2.0);
+        if (gold) bodyType = 2.0; else if (spine) bodyType = 1.0;
       } else {
-        bool back = (d.x >= -4.0 && d.x <= 3.0 && abs(d.y - floor(d.x * 0.7)) <= 1.0)
-                 || (d.x == 0.0 && d.y == -2.0) || (d.x == 1.0 && d.y == -2.0)
-                 || (d.x == -5.0 && (d.y == -3.0 || d.y == -4.0));
-        bool belly = (d.x >= -2.0 && d.x <= 3.0 && d.y == floor(d.x * 0.7) + 1.0);
-        if (belly) bodyType = 2.0; else if (back) bodyType = 1.0;
+        // 帧 2：灵巧俯身入水
+        bool spine = (d.x >= -3.0 && d.x <= 4.0 && abs(d.y - floor(d.x * 0.65)) <= 1.0)
+                  || (d.x == 0.0 && d.y == -2.0);
+        bool gold  = (d.x >= -2.0 && d.x <= 3.0 && d.y == floor(d.x * 0.65) + 1.0)
+                  || (d.x == -4.0 && (d.y == -2.0 || d.y == -3.0))
+                  || (d.x == -5.0 && (d.y == -2.0 || d.y == -4.0));
+        if (gold) bodyType = 2.0; else if (spine) bodyType = 1.0;
       }
     }
   }
+  // 5 颗自然抛物线炸开的离散水珠 + 双圈像素扩散涟漪（告别方柱水花）
   for (int k = 0; k < 2; k++) {
-    float st = k == 0 ? (t - 0.04) : (t - 1.40);
-    float sx = k == 0 ? startX : (startX + dir * 44.0);
-    if (st >= 0.0 && st < 0.75) {
-      float sp = st / 0.75;
+    float st = k == 0 ? (t - 0.02) : (t - 1.36);
+    float sx = k == 0 ? startX : (startX + dir * 42.0);
+    if (st >= 0.0 && st < 0.85) {
+      float sp = st / 0.85;
       vec2 ds = ip - vec2(floor(sx), jumpY);
-      float sprayH = floor(4.0 * sp * (1.0 - sp) * 10.0);
-      if (abs(ds.x) <= floor(3.0 + sp * 6.0) && ds.y <= 0.0 && ds.y >= -sprayH) {
-        if (hash12(vec2(floor(ds.x), floor(ds.y) + floor(st * 14.0))) > 0.45) splash = 1.0;
+      for (int d = 0; d < 5; d++) {
+        float fd = float(d) - 2.0; // -2, -1, 0, +1, +2 向左右散射
+        float vx = fd * (5.2 + abs(fd) * 1.1);
+        float vh = 11.0 - abs(fd) * 2.2;
+        float dxP = floor(vx * sp);
+        float dyP = -floor(4.0 * sp * (1.0 - sp) * vh);
+        if (sp < 0.72 && abs(ds.x - dxP) <= 0.6 && abs(ds.y - dyP) <= 0.6) splash = 1.0;
       }
-      float r1 = 3.0 + sp * 11.0;
-      float r2 = 1.0 + sp * 6.0;
-      float ell = length(ds * vec2(0.65, 2.2));
-      if ((abs(ell - r1) < 1.0 || abs(ell - r2) < 0.85) && ds.y >= -1.0) splash = max(splash, 0.85);
+      float r1 = 3.0 + sp * 13.0;
+      float r2 = 1.0 + sp * 7.5;
+      float ell = length(ds * vec2(0.62, 2.1));
+      if ((abs(ell - r1) < 1.0 || abs(ell - r2) < 0.85) && ds.y >= -1.0) splash = max(splash, 0.88 * (1.0 - sp * 0.6));
     }
   }
   return vec3(bodyType, splash, 0.0);
@@ -828,17 +847,18 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
     col += fractalLightning(suv, horizonN);
   }
 
-  // 9. 近中景清晰跃水银豚与起落水花（常态航行可见，一眼清晰灵动）
+  // 9. 近中景炽红/鎏金跃水灵鱼与高亮水花（日出与星夜下都一眼清晰吸睛！）
   if (uDive < 0.65) {
     float dAlpha = 1.0 - smoothstep(0.15, 0.65, uDive);
-    vec3 dol = evalJumpingDolphin(floor(pix), baseWaterY + 18.0);
-    if (dol.x > 0.5) {
-      vec3 backCol  = mix(vec3(0.16, 0.34, 0.48), uSkyLow * 0.65, 0.25);
-      vec3 bellyCol = mix(vec3(0.76, 0.88, 0.94), uCrestCol * 1.05, 0.45);
-      col = mix(col, dol.x > 1.5 ? bellyCol : backCol, 0.96 * dAlpha);
+    vec3 sf = evalJumpingSpiritFish(floor(pix), baseWaterY + 18.0);
+    if (sf.x > 0.5) {
+      vec3 redScale  = mix(vec3(0.98, 0.36, 0.18), vec3(0.92, 0.44, 0.24), uSunCfg.w);
+      vec3 goldBelly = mix(vec3(1.05, 0.92, 0.56), vec3(0.96, 0.88, 0.62), uSunCfg.w);
+      col = mix(col, sf.x > 1.5 ? goldBelly : redScale, 0.98 * dAlpha);
     }
-    if (dol.y > 0.1) {
-      col = mix(col, uCrestCol * 1.15, dol.y * 0.88 * dAlpha);
+    if (sf.y > 0.1) {
+      vec3 foamHi = mix(vec3(0.96, 0.98, 1.0), uCrestCol * 1.25, 0.45);
+      col = mix(col, foamHi, sf.y * 0.94 * dAlpha);
     }
   }
 
