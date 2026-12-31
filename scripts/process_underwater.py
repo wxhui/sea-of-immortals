@@ -77,19 +77,18 @@ def quantize_sheet(sheet: Image.Image, k: int) -> Image.Image:
 
 
 def process() -> None:
-    # 1. 百丈巨鲲 3 帧纵向动画精灵表 (288x300, 每帧 288x100, 头部左对齐+身体垂直居中)
+    # 1. 远处深渊巨鲲剪影 3 帧纵向精灵表 (144x156, 每帧 144x52, 本体 ~132px 宽，竖屏不超一屏、更显遥远深邃)
     kun_im = Image.open(ROOT / "assets/raw/uw_kun_anim_gen/generated.jpg")
     kw, kh = kun_im.size
-    kun_sheet = Image.new("RGBA", (288, 300), (0, 0, 0, 0))
+    kun_sheet = Image.new("RGBA", (144, 156), (0, 0, 0, 0))
     row_h = kh // 3
     for i in range(3):
         raw = cutout_magenta(kun_im.crop((0, i * row_h, kw, (i + 1) * row_h)))
-        sp = resize_clean(raw, 276, 96)
-        # 左端头部统一对齐 x=6，垂直居中于 100px 帧高
+        sp = resize_clean(raw, 132, 48)
         ox = 6
-        oy = i * 100 + (100 - sp.height) // 2
+        oy = i * 52 + (52 - sp.height) // 2
         kun_sheet.paste(sp, (ox, oy))
-    kun_sheet = quantize_sheet(kun_sheet, 22)
+    kun_sheet = quantize_sheet(kun_sheet, 18)
     kun_path = OUT_DIR / "uw_kun_anim.png"
     kun_sheet.save(kun_path)
     print(f"Saved {kun_path.name}: {kun_sheet.size}")

@@ -45,14 +45,14 @@ vec4 evalJellyfish(vec2 ip, vec2 pos, float phase, float isNight) {
   return vec4(bell ? cBell : cTent, a);
 }
 
-// 100% 刚性采样深渊远处巨鲲剪影 (288x300, 每帧 288x100) — 极慢沉稳摆尾，0 扭曲！
+// 100% 刚性采样远处深渊巨鲲剪影 (144x156, 每帧 144x52) — 不超一屏、极慢沉稳，0 扭曲！
 vec4 sampleKunSilhouette(vec2 ip, vec2 centerPos) {
   vec2 d = ip - floor(centerPos);
-  if (abs(d.x) >= 144.0 || abs(d.y) >= 50.0) return vec4(0.0);
-  vec2 local = d + vec2(144.0, 50.0);
-  int step4 = int(mod(floor(uTime * 1.25), 4.0));
+  if (abs(d.x) >= 72.0 || abs(d.y) >= 26.0) return vec4(0.0);
+  vec2 local = d + vec2(72.0, 26.0);
+  int step4 = int(mod(floor(uTime * 1.15), 4.0));
   int frame = (step4 == 3) ? 1 : step4;
-  vec2 uv = vec2((floor(local.x) + 0.5) / 288.0, (float(frame) * 100.0 + floor(local.y) + 0.5) / 300.0);
+  vec2 uv = vec2((floor(local.x) + 0.5) / 144.0, (float(frame) * 52.0 + floor(local.y) + 0.5) / 156.0);
   return texture(uKunAnim, uv);
 }
 
@@ -153,34 +153,21 @@ vec3 renderUnderwater(vec2 pix, float waterlineY, float baseWaterY, vec2 lurePos
     }
   }
 
-  // === 第 2 层：极远深渊「百丈巨鲲幽暗剪影」（彻底丢弃黑边与写实细纹，100% 融进深海雾霭！）===
+  // === 第 2 层：极远深渊「巨鲲幽暗剪影」（本体 ~132px 完整不超屏，更高深海雾化退居远景深渊！）===
   {
-    float kPeriod = 44.0;
-    float kt = mod(uTime + 15.0, kPeriod) / kPeriod;
-    float kx = mix(uLogical.x + 175.0, -175.0, kt);
-    // 水平沉稳缓滑（克制 ±6% 轻柔呼吸起伏，彻底告别坐电梯违和感）
-    float ky = baseWaterY + seaH * 0.44 + sin(kt * 6.283) * (seaH * 0.06);
+    float kPeriod = 46.0;
+    float kt = mod(uTime + 18.0, kPeriod) / kPeriod;
+    float kx = mix(uLogical.x + 95.0, -95.0, kt);
+    float ky = baseWaterY + seaH * 0.46 + sin(kt * 6.283) * (seaH * 0.05);
     vec4 kunPx = sampleKunSilhouette(ip, vec2(kx, ky));
     if (kunPx.a > 0.5) {
-      // 纯深渊剪影色：比背景略深一档，完全无黑描边，真正像远在几十丈幽暗深渊里的庞然巨物！
-      vec3 silCol = mix(waterBg * 0.60, cDeep * 0.88, 0.52);
-      // 仅在原图最亮的冰白星点/冷目处留极克制的一丝幽光（不破坏剪影统一性）
+      // 更遥远的深渊雾化剪影色（融进远海山脊同级空气透视）
+      vec3 silCol = mix(waterBg * 0.68, cDeep * 0.92, 0.46);
       float lum = dot(kunPx.rgb, vec3(0.299, 0.587, 0.114));
-      float subtleGlow = smoothstep(0.58, 0.85, lum);
-      silCol = mix(silCol, mix(cTop * 1.15, cSurf, 0.35), subtleGlow * 0.28);
-      // 掠过丁达尔光柱时背脊微亮
-      silCol += rayCol * rayAmt * 0.22;
-      col = mix(col, silCol, 0.78);
-    }
-    // 5 条极微小的 3px 伴游剪影鱼衬托巨鲲尺度
-    for (int rem = 0; rem < 5; rem++) {
-      float fr = float(rem);
-      float rx = floor(kx - 42.0 + fr * 36.0 + sin(uTime * 1.9 + fr * 2.1) * 4.0);
-      float ry = floor(ky - 24.0 + mod(fr * 19.0, 44.0) + cos(uTime * 1.6 + fr * 1.7) * 3.0);
-      vec2 dr = ip - vec2(rx, ry);
-      if (abs(dr.x) <= 1.0 && dr.y == 0.0) {
-        col = mix(col, waterBg * 0.56, 0.68);
-      }
+      float subtleGlow = smoothstep(0.62, 0.88, lum);
+      silCol = mix(silCol, mix(cTop * 1.08, cSurf, 0.25), subtleGlow * 0.18);
+      silCol += rayCol * rayAmt * 0.16;
+      col = mix(col, silCol, 0.64);
     }
   }
 
