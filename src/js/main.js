@@ -127,6 +127,10 @@ function bindUI() {
     }
   })
   $('btnBolt').onclick = triggerBolt
+  $('btnOmen').onclick = () => {
+    $('subDrawer').classList.add('hidden')
+    OmenFX.trigger(true)
+  }
   $('btnView').onclick = toggleCinematic
   $('btnOrient').onclick = () => applyOrientation(!app.landscape, false)
 
@@ -242,12 +246,31 @@ function tick(ms) {
   app.theme.sunPos[0] += (targetSun[0] - app.theme.sunPos[0]) * Math.min(1, dt * 4.5)
   app.theme.sunPos[1] += (targetSun[1] - app.theme.sunPos[1]) * Math.min(1, dt * 4.5)
 
-  // 实时风力与阵风脉动（驱动风帆鼓胀、衣袂飘动、灯笼摇晃、浪花与雨丝倾角）
-  const gust = 0.5 + 0.5 * Math.sin(app.t * 0.72) * Math.sin(app.t * 1.48 + 1.1)
-  app.wind = app.theme.wind * (0.78 + 0.44 * gust)
+  // 腾蛇现世四幕演出状态推进（先兆压暗 → 慢速破雾 + 滞后巨浪 → 凝视切诗句 → 沉海退场）
+  const omen = OmenFX.step(dt, app.dive, {
+    onPoem: (text, stamp) => GamePlay.setVertPoem(text, stamp),
+    onReward: () => {
+      const gain = 60 + GameState.S.realm * 55
+      GameState.S.qi += gain
+      GameState.save()
+      GamePlay.syncTopHud()
+      const tEl = $('toastMsg')
+      tEl.textContent = `腾蛇现世，心神震荡得修为 +${gain}`
+      tEl.classList.remove('hidden')
+      setTimeout(() => tEl.classList.add('hidden'), 2800)
+    },
+    onEnd: () => {
+      const p = Themes.PRESETS[app.targetTheme]
+      if (p) GamePlay.setVertPoem(GameData.pickPoem(app.targetTheme), p.label)
+    },
+  })
 
-  // 沉稳海浪起伏（粗像素网格禁用微小连续旋转，杜绝左右扫动的像素剪切竖影！）
-  const wAmp = app.theme.waveAmp
+  // 实时风力与阵风脉动（异象巨浪传导时风势随之微涨，驱动红旗与灯穗摆动）
+  const gust = 0.5 + 0.5 * Math.sin(app.t * 0.72) * Math.sin(app.t * 1.48 + 1.1)
+  app.wind = app.theme.wind * (0.78 + 0.44 * gust) + omen[3] * 0.42
+
+  // 沉稳海浪起伏 + 滞后巨浪传导大起伏（严守零连续旋转铁律，整数像素纵荡！）
+  const wAmp = app.theme.waveAmp + omen[3] * 1.15
   const swell1 = Math.sin(app.t * 1.35 + app.worldX * 0.012)
   const swell2 = Math.sin(app.t * 2.15 - app.worldX * 0.018 + 1.4)
   app.bobY = (swell1 * 1.35 + swell2 * 0.55) * wAmp
@@ -303,6 +326,7 @@ function tick(ms) {
     wind: app.wind,
     pose: app.pose,
     dive: app.dive,
+    omen,
     theme: app.theme,
   })
 
@@ -353,6 +377,9 @@ async function boot() {
     app.boltArc = l.arc
     app.boltX = 0.74
     app.boltSeed = 4.2
+  }
+  if (qs.get('omen') === 'peak' || qs.get('omen') === 'rise') {
+    OmenFX.freezeAt(qs.get('omen'))
   }
   if (qs.get('clean') === '1') {
     app.clean = true

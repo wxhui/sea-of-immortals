@@ -58,13 +58,14 @@ const StormGL = (() => {
       U[name] = gl.getUniformLocation(pg, name)
     }
 
-    const [albedo, normal, emissive, tAlb, tNrm, kunAnim] = await Promise.all([
+    const [albedo, normal, emissive, tAlb, tNrm, kunAnim, tengshe] = await Promise.all([
       loadImg('__BOAT_ALBEDO_URI__'),
       loadImg('__BOAT_NORMAL_URI__'),
       loadImg('__BOAT_EMISSIVE_URI__'),
       loadImg('__TAOIST_ALBEDO_URI__'),
       loadImg('__TAOIST_NORMAL_URI__'),
       loadImg('__KUN_ANIM_URI__'),
+      loadImg('__TENGSHE_URI__'),
     ])
     bindTex(0, albedo, gl.NEAREST)
     bindTex(1, normal, gl.NEAREST)
@@ -72,12 +73,14 @@ const StormGL = (() => {
     bindTex(3, tAlb, gl.NEAREST)
     bindTex(4, tNrm, gl.NEAREST)
     bindTex(5, kunAnim, gl.NEAREST)
+    bindTex(6, tengshe, gl.NEAREST)
     gl.uniform1i(U.uAlbedo, 0)
     gl.uniform1i(U.uNormal, 1)
     gl.uniform1i(U.uEmissive, 2)
     gl.uniform1i(U.uTaoistAlb, 3)
     gl.uniform1i(U.uTaoistNrm, 4)
     gl.uniform1i(U.uKunAnim, 5)
+    if (U.uTengshe) gl.uniform1i(U.uTengshe, 6)
     pass = createPixelPass(gl, compile)
     L = pass.layout(cv.width, cv.height, 0)
   }
@@ -122,6 +125,8 @@ const StormGL = (() => {
     gl.uniform1f(U.uWind, p.wind)
     gl.uniform1f(U.uPose, p.pose)
     gl.uniform1f(U.uDive, p.dive || 0)
+    const om = p.omen || [0, 0, 0, 0]
+    if (U.uOmen) gl.uniform4f(U.uOmen, om[0], om[1], om[2], om[3])
 
     const th = p.theme
     v3('uSkyTop', th.skyTop)

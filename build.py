@@ -28,6 +28,7 @@ def build() -> None:
     js_order = [
         "themes.js",
         "sound_fx.js",
+        "omen.js",
         "game_data.js",
         "game_state.js",
         "fish_fx.js",
@@ -48,6 +49,7 @@ def build() -> None:
     app = inject(app, "__TAOIST_ALBEDO_URI__", png_uri(sprites / "taoist_albedo.png"))
     app = inject(app, "__TAOIST_NORMAL_URI__", png_uri(sprites / "taoist_normal.png"))
     app = inject(app, "__KUN_ANIM_URI__", png_uri(sprites / "uw_kun_anim.png"))
+    app = inject(app, "__TENGSHE_URI__", png_uri(sprites / "tengshe_pack.png"))
 
     html = inject(html, "/*CSS*/", css)
     html = inject(html, "/*FRAG*/", frag)
