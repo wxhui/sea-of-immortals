@@ -20,11 +20,11 @@ const app = {
   cinematicTarget: 0,
   cinematic: 0,
   clean: false,
-  targetTheme: 'night',
-  theme: Themes.clone('night'),
-  arcPhase: 0.30, // 0 右侧海面初升 -> 0.5 中天 -> 1.0 左侧海面西沉
+  targetTheme: 'sunrise',
+  theme: Themes.clone('sunrise'),
+  arcPhase: 0.14, // 0 右侧海面初升 -> 0.5 中天 -> 1.0 左侧海面西沉
   freezeCycle: false,
-  pose: 0, // 0立 1坐 2卧 3钓
+  pose: 1, // 0立 1坐(默认海面修炼) 2卧 3钓
   dive: 0, // 0=常态天海, 1=垂钓下摇海底剖面
   wind: 0.9,
   flash: 0,
@@ -55,13 +55,13 @@ function evalLightning(age) {
 }
 
 function syncWeatherButtons(activeKey) {
-  document.querySelectorAll('#weatherDock button').forEach((btn) => {
+  document.querySelectorAll('#weatherDock button[data-w]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.w === activeKey)
   })
   const p = Themes.PRESETS[activeKey]
   if (p) {
-    $('seaTitle').textContent = p.title
     stageEl.classList.toggle('day-ui', !!p.dayUI)
+    GamePlay.setVertPoem(GameData.pickPoem(activeKey), p.label)
   }
   $('btnBolt').style.display = activeKey === 'storm' ? '' : 'none'
 }
@@ -86,7 +86,7 @@ function setTheme(key, instant) {
 
 function setPose(idx) {
   app.pose = ((idx % 4) + 4) % 4
-  document.querySelectorAll('#dock button[data-p]').forEach((btn) => {
+  document.querySelectorAll('#poseDock button[data-p]').forEach((btn) => {
     btn.classList.toggle('active', Number(btn.dataset.p) === app.pose)
   })
 }
@@ -95,13 +95,17 @@ function applyOrientation(landscape, instant) {
   app.landscape = !!landscape
   if (instant) stageEl.style.transition = 'none'
   stageEl.classList.toggle('landscape', app.landscape)
-  $('btnOrient').textContent = app.landscape ? '竖屏' : '横屏'
+  $('btnOrient').textContent = app.landscape ? '竖' : '横'
   StormGL.resize()
+  CombatFX.resize()
   if (instant) {
     void stageEl.offsetWidth
     stageEl.style.transition = ''
   } else {
-    setTimeout(StormGL.resize, 380)
+    setTimeout(() => {
+      StormGL.resize()
+      CombatFX.resize()
+    }, 380)
   }
 }
 
@@ -112,17 +116,16 @@ function toggleCinematic() {
 }
 
 function bindUI() {
-  document.querySelectorAll('#weatherDock button').forEach((btn) => {
+  document.querySelectorAll('#weatherDock button[data-w]').forEach((btn) => {
     btn.onclick = () => setTheme(btn.dataset.w, false)
   })
-  document.querySelectorAll('#dock button[data-p]').forEach((btn) => {
-    btn.onclick = () => setPose(Number(btn.dataset.p))
+  document.querySelectorAll('#poseDock button[data-p]').forEach((btn) => {
+    btn.onclick = () => {
+      const p = Number(btn.dataset.p)
+      GamePlay.setMode('cult')
+      setPose(p)
+    }
   })
-  $('btnAuto').onclick = () => {
-    app.autoCruise = !app.autoCruise
-    if (app.autoCruise) app.anchored = false
-    $('btnAuto').classList.toggle('active', app.autoCruise)
-  }
   $('btnBolt').onclick = triggerBolt
   $('btnView').onclick = toggleCinematic
   $('btnOrient').onclick = () => applyOrientation(!app.landscape, false)
@@ -138,9 +141,7 @@ function bindUI() {
   view.addEventListener('pointerdown', (e) => {
     const r = view.getBoundingClientRect()
     app.touchSteer = (e.clientX - r.left) / r.width < 0.5 ? -1 : 1
-    app.autoCruise = false
     app.anchored = false
-    $('btnAuto').classList.remove('active')
   })
   const stop = () => (app.touchSteer = 0)
   view.addEventListener('pointerup', () => {
@@ -168,15 +169,9 @@ function bindUI() {
     if (e.code === 'Space') {
       e.preventDefault()
       app.anchored = !app.anchored
-      if (app.anchored) {
-        app.autoCruise = false
-        $('btnAuto').classList.remove('active')
-      }
     }
     if (['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
-      app.autoCruise = false
       app.anchored = false
-      $('btnAuto').classList.remove('active')
     }
   })
   window.addEventListener('keyup', (e) => (keys[e.code] = false))
@@ -306,10 +301,10 @@ function tick(ms) {
     theme: app.theme,
   })
 
-  const knots = (Math.abs(app.vx) * 0.24).toFixed(1)
+  GamePlay.tick(dt, horizonN)
+
   const li = (Math.abs(app.worldX) / 42).toFixed(1)
-  $('subLine').textContent = `${POSE_NAMES[app.pose]} · ${app.anchored ? '已抛锚' : knots + ' 节'}`
-  $('distReadout').textContent = `航程 ${li} 里`
+  $('distReadout').textContent = `${li} 里`
 
   requestAnimationFrame(tick)
 }
@@ -317,17 +312,30 @@ function tick(ms) {
 async function boot() {
   await StormGL.init()
   bindUI()
+  GamePlay.bind({
+    setPose,
+    getWeather: () => app.targetTheme,
+    triggerBolt,
+  })
   const qs = new URLSearchParams(location.search)
   applyOrientation(qs.get('orient') === 'landscape', true)
-  setTheme(qs.get('weather') || 'night', true)
+  setTheme(qs.get('weather') || 'sunrise', true)
   if (qs.get('phase')) {
     app.arcPhase = parseFloat(qs.get('phase'))
-    app.theme.sunPos = Themes.sunArcPos(app.arcPhase, app.landscape ? 0.74 : 0.72)
+    app.theme.sunPos = Themes.sunArcPos(app.arcPhase, app.landscape ? 0.72 : 0.70)
   }
   if (qs.get('freeze') === '1') app.freezeCycle = true
   if (qs.get('pose') && qs.get('pose') in POSE_MAP) {
-    setPose(POSE_MAP[qs.get('pose')])
-    if (app.pose === 3) app.dive = 1
+    const p = POSE_MAP[qs.get('pose')]
+    if (p === 3) {
+      GamePlay.setMode('fish')
+      app.dive = 1
+    } else {
+      GamePlay.setMode('cult')
+      setPose(p)
+    }
+  } else {
+    setPose(1)
   }
   if (qs.get('view') === 'wide') {
     toggleCinematic()
@@ -345,7 +353,10 @@ async function boot() {
     app.clean = true
     stageEl.classList.add('clean')
   }
-  window.addEventListener('resize', StormGL.resize)
+  window.addEventListener('resize', () => {
+    StormGL.resize()
+    CombatFX.resize()
+  })
   window.ready = true
   requestAnimationFrame(tick)
 }

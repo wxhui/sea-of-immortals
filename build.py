@@ -25,7 +25,16 @@ def build() -> None:
     frag = inject(frag, "//__UNDERWATER__", underwater)
     upfrag = (src / "shaders/upscale.frag").read_text(encoding="utf-8").strip()
 
-    js_order = ["themes.js", "pixelpass.js", "stormgl.js", "main.js"]
+    js_order = [
+        "themes.js",
+        "game_data.js",
+        "game_state.js",
+        "combat_fx.js",
+        "game_play.js",
+        "pixelpass.js",
+        "stormgl.js",
+        "main.js",
+    ]
     chunks = []
     for name in js_order:
         body = (src / "js" / name).read_text(encoding="utf-8").strip()
