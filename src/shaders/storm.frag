@@ -609,13 +609,10 @@ vec2 computeWaveSlope(vec2 seaPos, float t, float amp) {
   return s * (0.45 + 0.55 * amp);
 }
 
-// 渲染限色像素天空（6 阶 Bayer 抖动色带 + 像素繁星 + 3 阶像素日月 + 硬边横移像素云 + 掠月飞鸟）
+// 渲染限色像素天空（二次贝塞尔无折点连续曲线 + 10 阶 Bayer 抖动，彻底消除三段色断层）
 vec3 evalSky(vec2 suv, vec2 pix, float horizonN) {
-  float yt = sat(pix.y / max(1.0, uHorizonPx));
-  float t1 = ditherStep(smoothstep(0.0, 0.58, yt), 5.0, pix);
-  float t2 = ditherStep(smoothstep(0.46, 1.0, yt), 5.0, pix);
-  vec3 bg = mix(uSkyTop, uSkyMid, t1);
-  bg = mix(bg, uSkyLow, t2);
+  float yt = ditherStep(sat(pix.y / max(1.0, uHorizonPx)), 10.0, pix);
+  vec3 bg = mix(mix(uSkyTop, uSkyMid, yt), mix(uSkyMid, uSkyLow, yt), yt);
 
   bg += starField(pix, uHorizonPx);
   vec4 cel = pixelCelestial(pix, uHorizonPx);
@@ -727,12 +724,12 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
 
   vec3 bg = evalSky(suv, pix, horizonN);
 
-  // 海平线大气散射柔化（天空侧 14px 用 Bayer 抖动平滑融入天际海雾，垂钓剖面时自动收拢）
-  vec3 horizonHaze = mix(uSkyLow, uMistCol, 0.35);
+  // 海平线严格连续收口：天空底部与海面起点统一收敛至 uSkyLow（杜绝星夜/暴雨亮度跳变横杠！）
+  vec3 horizonHaze = uSkyLow;
   if (pix.y < effHorizonPx && uDive < 0.95) {
     float skyDist = max(0.0, effHorizonPx - pix.y);
-    float skyHaze = exp(-skyDist / 8.5) * 0.42 * (1.0 - uDive);
-    bg = mix(bg, horizonHaze, ditherStep(skyHaze, 4.0, pix));
+    float skyHaze = exp(-skyDist / 10.0) * 0.48 * (1.0 - uDive);
+    bg = mix(bg, horizonHaze, ditherStep(skyHaze, 6.0, pix));
   }
 
   // 极稀疏淡墨远岛（垂钓水下切面时淡出）
@@ -764,13 +761,14 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
     float seaH = max(12.0, uLogical.y - effHorizonPx);
     float dn = sat(wd / seaH);
 
-    // 1. 海平线大气雾化融接 + 非线性 Z-Depth 水色透视（pow(dn, 1.75) 远浅近深，彻底消除水平硬切割！）
-    vec3 farSeaBase = mix(horizonHaze, uWaterFar, smoothstep(0.0, 0.16, dn));
-    float seaBand = ditherStep(pow(dn, 1.75), 6.0, pix);
+    // 1. 海平线严格零跳变融接 + 非线性 Z-Depth 水色透视（wd=0 处严格等于 uSkyLow，彻消星夜/暴雨横线！）
+    float farBlend = ditherStep(smoothstep(0.0, 0.24, dn), 6.0, pix);
+    vec3 farSeaBase = mix(horizonHaze, uWaterFar, farBlend);
+    float seaBand = ditherStep(pow(dn, 1.75), 7.0, pix);
     vec3 waterCol = mix(farSeaBase, uWaterNear, seaBand);
-    // 海平线下方 0~16px 像素级 Bayer 抖动海雾过渡带（天海柔和相融）
-    float seaMist = exp(-wd / 10.5) * 0.46 * (1.0 - uDive);
-    waterCol = mix(waterCol, horizonHaze, ditherStep(seaMist, 5.0, pix));
+    // 海平线下方 0~18px 像素级 Bayer 抖动海雾过渡带（天海无痕相融）
+    float seaMist = exp(-wd / 12.0) * 0.65 * (1.0 - uDive);
+    waterCol = mix(waterCol, horizonHaze, ditherStep(seaMist, 6.0, pix));
 
     // 2. 离散行级破碎船体倒影（仅在船吃水线下方出现，按行整像素错位！）
     if (pix.y >= waterlineY) {
@@ -784,10 +782,10 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
       waterCol = mix(waterCol, reflVessel.rgb * 0.66, reflVessel.a * reflFade * (0.42 + 0.45 * cutRow));
     }
 
-    // 3. 非线性 Z-Depth 透视像素波纹（pow(dn, 1.85)：远海细密低对比，近海粗大深邃！）
+    // 3. 非线性 Z-Depth 透视像素波纹（海平线前 6px 波纹保底严格归 0，杜绝暗夜海平线亮横线！）
     float zCurve = pow(dn, 1.85);
     float zScale = pow(dn, 1.40);
-    float waveVis = smoothstep(0.03, 0.36, dn);
+    float waveVis = smoothstep(0.06, 0.44, dn);
     float speedX = uWorldX * (0.14 + 0.92 * zCurve) + uTime * (2.6 + 13.0 * zCurve);
     float segLen = mix(2.0, 14.0, zScale);
     float rowId = floor(wd);
@@ -798,8 +796,8 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
     float dashMask = step(0.12, segLocal) * step(segLocal, 0.86);
     float waveSpark = step(0.62, hSeg) * dashMask;
     float darkTrough = step(hSeg, 0.24) * dashMask;
-    waterCol = mix(waterCol, waterCol * 0.76, darkTrough * (0.12 + 0.62 * waveVis));
-    waterCol = mix(waterCol, mix(waterCol, uCrestCol, 0.34), waveSpark * (0.12 + 0.56 * waveVis));
+    waterCol = mix(waterCol, waterCol * 0.76, darkTrough * 0.68 * waveVis);
+    waterCol = mix(waterCol, mix(waterCol, uCrestCol, 0.34), waveSpark * 0.62 * waveVis);
 
     // 4. 倒梯形透视日/月波光水路（从海平线正下方起笔：远端窄密星点 -> 近端宽大水波光斑！）
     if (uSunCfg.z > 0.002) {
