@@ -6,15 +6,16 @@
   <title>沧溟寻仙</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23c93d35'/><text x='16' y='23' font-size='20' text-anchor='middle' fill='%23f2e8d5' font-family='serif'>仙</text></svg>" />
   <style>:root {
-  --indigo: #13253b;
-  --indigo-deep: rgba(11, 22, 36, 0.86);
-  --paper: #f2e8d5;
-  --paper-dim: rgba(242, 232, 213, 0.72);
-  --gold: #c9a227;
-  --gold-line: rgba(201, 162, 39, 0.48);
-  --sun-red: #c93d35;
-  --sun-red-deep: #8e231e;
-  --serif: "Songti SC", "STSong", "Kaiti SC", "BiauKai", "Noto Serif SC", Georgia, serif;
+  --ink: rgba(8, 16, 28, 0.62);
+  --ink-panel: rgba(10, 20, 34, 0.80);
+  --paper: #f0e6d2;
+  --paper-dim: rgba(240, 230, 210, 0.66);
+  --gold: #d4ad42;
+  --gold-dim: rgba(212, 173, 66, 0.56);
+  --red: #b8372e;
+  --red-hi: #d6493e;
+  --red-lo: #7a1e18;
+  --font: "Songti SC", "STSong", "PingFang SC", monospace, serif;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -23,9 +24,9 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #060a11;
+  background: #050910;
   color: var(--paper);
-  font: 12px/1.4 var(--serif);
+  font: 11px/1.35 var(--font);
   user-select: none;
   -webkit-user-select: none;
   display: flex;
@@ -37,66 +38,61 @@ html, body {
   position: relative;
   width: min(398px, calc(94dvh * 0.49));
   height: min(812px, 94dvh);
-  border-radius: 30px;
+  border-radius: 26px;
   overflow: hidden;
-  background: #050911;
-  box-shadow:
-    0 24px 80px rgba(0, 0, 0, 0.88),
-    0 0 0 1px rgba(201, 162, 39, 0.22),
-    0 0 0 6px #09111d;
+  background: #050910;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.88), 0 0 0 1px rgba(212, 173, 66, 0.18), 0 0 0 6px #09111d;
   touch-action: none;
   transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1), height 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 #stage.landscape {
   width: min(854px, 94vw);
   height: min(440px, calc(94vw * 0.52), 88dvh);
-  border-radius: 22px;
+  border-radius: 20px;
+}
+#stage.shake { animation: pxShake 0.24s steps(3) 1; }
+@keyframes pxShake {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(-2px, 2px); }
+  50% { transform: translate(2px, -2px); }
+  75% { transform: translate(-2px, -1px); }
+  100% { transform: translate(0, 0); }
 }
 @media (max-width: 520px), (hover: none) and (pointer: coarse) {
-  #stage, #stage.landscape {
-    width: 100vw;
-    height: 100dvh;
-    border-radius: 0;
-    box-shadow: none;
-  }
+  #stage, #stage.landscape { width: 100vw; height: 100dvh; border-radius: 0; box-shadow: none; }
 }
 
-#view, #fxCanvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-}
+#view, #fxCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #fxCanvas { z-index: 4; pointer-events: none; }
 
 .letterbox {
-  position: absolute;
-  left: 0; right: 0; height: 0;
-  background: #04070d;
-  z-index: 5;
-  pointer-events: none;
-  transition: height 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  position: absolute; left: 0; right: 0; height: 0; background: #04070d; z-index: 5; pointer-events: none;
+  transition: height 0.8s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .letterbox.top { top: 0; }
 .letterbox.bottom { bottom: 0; }
 #stage.cinematic .letterbox { height: 6.5%; }
 
 .hidden { display: none !important; }
+button { font: inherit; color: var(--paper); background: none; border: 0; padding: 0; cursor: pointer; }
 
-button {
-  font: inherit;
-  color: var(--paper);
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
+/* 通用 2px 真像素阶梯外框（无圆角、无渐变模糊，与像素画融为一体） */
+.px-panel {
+  background: var(--ink-panel);
+  box-shadow:
+    inset 0 2px 0 rgba(240, 230, 210, 0.14),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.45),
+    0 -2px 0 0 var(--gold-dim),
+    0 2px 0 0 var(--gold-dim),
+    -2px 0 0 0 var(--gold-dim),
+    2px 0 0 0 var(--gold-dim),
+    0 4px 0 0 rgba(4, 8, 14, 0.55);
 }
 
-/* === 顶部：古金靛蓝修行名帖 === */
+/* === 顶部：极简无厚墙像素状态行 === */
 #masthead {
   position: absolute;
-  top: max(14px, env(safe-area-inset-top));
+  top: max(12px, env(safe-area-inset-top));
   left: 14px;
   right: 14px;
   display: flex;
@@ -104,431 +100,325 @@ button {
   align-items: flex-start;
   z-index: 12;
   pointer-events: none;
-  transition: opacity 0.35s ease;
+  transition: opacity 0.3s;
 }
-.cult-plate {
+.cult-strip {
   pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px 6px 7px;
-  background: linear-gradient(180deg, rgba(19, 37, 59, 0.84), rgba(10, 20, 34, 0.88));
-  border: 1px solid var(--gold-line);
-  box-shadow: inset 0 0 0 1px rgba(242, 232, 213, 0.08), 0 4px 16px rgba(0, 0, 0, 0.45);
+  padding: 2px 0;
+  text-shadow: 1px 1px 0 rgba(4, 9, 16, 0.92), -1px 0 0 rgba(4, 9, 16, 0.55);
 }
-.realm-seal {
-  width: 28px;
-  height: 28px;
+.px-seal {
+  width: 22px;
+  height: 22px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(180deg, var(--sun-red), var(--sun-red-deep));
-  border: 1px solid rgba(242, 232, 213, 0.48);
+  background: var(--red);
   color: var(--paper);
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.35);
-}
-.cult-meta { min-width: 122px; }
-.cult-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 10px;
   font-size: 12px;
-  letter-spacing: 0.1em;
+  font-weight: 600;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 224, 178, 0.35),
+    inset 0 -2px 0 var(--red-lo),
+    0 -2px 0 0 rgba(240, 230, 210, 0.45),
+    0 2px 0 0 rgba(240, 230, 210, 0.45),
+    -2px 0 0 0 rgba(240, 230, 210, 0.45),
+    2px 0 0 0 rgba(240, 230, 210, 0.45);
 }
-.cult-pow { font-size: 10.5px; color: var(--gold); letter-spacing: 0.04em; }
-.qi-bar {
-  margin: 4px 0 3px;
-  height: 3px;
-  background: rgba(242, 232, 213, 0.14);
-  overflow: hidden;
+.cult-info { min-width: 112px; }
+.cult-line { display: flex; align-items: baseline; gap: 8px; font-size: 11.5px; letter-spacing: 0.1em; }
+.cult-pow { font-size: 10px; color: #f0ca68; letter-spacing: 0.04em; }
+.px-bar {
+  margin: 3px 0;
+  height: 4px;
+  background: rgba(6, 12, 22, 0.65);
+  box-shadow: 0 0 0 1px rgba(212, 173, 66, 0.38);
 }
-.qi-bar i {
-  display: block;
-  height: 100%;
-  width: 20%;
-  background: linear-gradient(90deg, #b98924, #f2d179);
-  transition: width 0.25s ease;
-}
-.res-row {
-  display: flex;
-  gap: 9px;
-  font-size: 10px;
-  color: var(--paper-dim);
-  letter-spacing: 0.04em;
-  font-variant-numeric: tabular-nums;
-}
-.res-row b { color: var(--paper); font-weight: 500; }
+.px-bar i { display: block; height: 100%; width: 20%; background: var(--gold); transition: width 0.25s steps(12); }
+.res-line { display: flex; gap: 8px; font-size: 10px; color: var(--paper-dim); font-variant-numeric: tabular-nums; }
+.res-line b { color: var(--paper); font-weight: 500; }
 
-.top-tools {
-  pointer-events: auto;
-  display: flex;
-  gap: 5px;
-}
-.mini-seal {
-  width: 26px;
-  height: 26px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--indigo-deep);
-  border: 1px solid var(--gold-line);
+.top-tools { pointer-events: auto; display: flex; gap: 6px; }
+.px-mini {
+  width: 22px; height: 22px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--ink);
   color: var(--paper-dim);
-  font-size: 11px;
-  transition: color 0.18s, border-color 0.18s;
+  font-size: 10.5px;
+  box-shadow: 0 -2px 0 0 rgba(212, 173, 66, 0.35), 0 2px 0 0 rgba(212, 173, 66, 0.35), -2px 0 0 0 rgba(212, 173, 66, 0.35), 2px 0 0 0 rgba(212, 173, 66, 0.35);
 }
-.mini-seal:hover { color: var(--paper); border-color: var(--gold); }
+.px-mini:hover { color: var(--paper); }
 
-/* === 右侧竖排宣纸书法短题 === */
+/* === 右侧极简竖排短题 === */
 #vertScroll {
   position: absolute;
-  top: max(62px, calc(env(safe-area-inset-top) + 48px));
+  top: max(54px, calc(env(safe-area-inset-top) + 42px));
   right: 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   z-index: 8;
   pointer-events: none;
-  transition: opacity 0.4s ease;
+  transition: opacity 0.35s;
 }
 .vert-stamp {
   writing-mode: vertical-rl;
-  padding: 3px 2px;
-  border: 1px solid rgba(201, 61, 53, 0.8);
-  background: rgba(168, 39, 34, 0.78);
+  padding: 2px 2px;
+  background: rgba(184, 55, 46, 0.82);
   color: var(--paper);
-  font-size: 9.5px;
+  font-size: 9px;
   letter-spacing: 0.14em;
+  box-shadow: 0 -1px 0 0 rgba(240, 230, 210, 0.5), 0 1px 0 0 rgba(240, 230, 210, 0.5), -1px 0 0 0 rgba(240, 230, 210, 0.5), 1px 0 0 0 rgba(240, 230, 210, 0.5);
 }
 .vert-text {
   writing-mode: vertical-rl;
-  font-size: 12px;
-  letter-spacing: 0.24em;
-  color: rgba(242, 232, 213, 0.82);
-  text-shadow: 0 1px 8px rgba(4, 10, 18, 0.82);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  color: rgba(240, 230, 210, 0.78);
+  text-shadow: 1px 1px 0 rgba(4, 10, 18, 0.88);
 }
 
-/* === 海面顿悟光印 === */
+/* === 顿悟像素方印 === */
 .epiphany-orb {
   position: absolute;
-  left: 50%;
-  top: 42%;
+  left: 50%; top: 38%;
   transform: translate(-50%, -50%);
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 1px solid rgba(242, 209, 121, 0.85);
-  background: radial-gradient(circle, rgba(242, 209, 121, 0.34), rgba(201, 162, 39, 0.08) 68%, transparent);
-  color: var(--paper);
-  font-size: 15px;
-  letter-spacing: 0.05em;
+  width: 34px; height: 34px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(22, 34, 48, 0.72);
+  color: #f6d57a;
+  font-size: 14px;
   z-index: 14;
-  box-shadow: 0 0 18px rgba(201, 162, 39, 0.48);
-  animation: orbPulse 2.2s ease-in-out infinite;
+  box-shadow:
+    0 -2px 0 0 #f6d57a, 0 2px 0 0 #f6d57a, -2px 0 0 0 #f6d57a, 2px 0 0 0 #f6d57a,
+    0 0 14px rgba(246, 213, 122, 0.5);
+  animation: pxBlink 1.6s steps(4) infinite;
 }
-@keyframes orbPulse {
-  0%, 100% { transform: translate(-50%, -50%) scale(0.95); opacity: 0.84; }
-  50% { transform: translate(-50%, -50%) scale(1.08); opacity: 1; }
+@keyframes pxBlink {
+  0%, 100% { transform: translate(-50%, -50%); opacity: 0.82; }
+  50% { transform: translate(-50%, calc(-50% - 3px)); opacity: 1; }
 }
 
-/* === 实景战斗血条与破招印 === */
+/* === 实景战斗像素血条与破招印 === */
 .combat-hud {
   position: absolute;
-  top: 76px;
-  left: 16px;
-  right: 16px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  background: var(--indigo-deep);
-  border: 1px solid var(--gold-line);
+  top: 64px; left: 16px; right: 16px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 5px 8px;
+  background: var(--ink);
+  box-shadow: 0 -2px 0 0 var(--gold-dim), 0 2px 0 0 var(--gold-dim), -2px 0 0 0 var(--gold-dim), 2px 0 0 0 var(--gold-dim);
   z-index: 15;
 }
 .hp-col { flex: 1; }
 .hp-col.right { text-align: right; }
-.hp-name { font-size: 10.5px; letter-spacing: 0.1em; color: var(--paper); }
-.hp-track { margin-top: 3px; height: 4px; background: rgba(242, 232, 213, 0.15); }
-.hp-track i { display: block; height: 100%; width: 100%; background: var(--gold); transition: width 0.15s; }
-.hp-track.enemy i { background: var(--sun-red); margin-left: auto; }
+.hp-name { font-size: 10px; letter-spacing: 0.1em; text-shadow: 1px 1px 0 #04080f; }
+.hp-track { margin-top: 3px; height: 4px; background: rgba(240, 230, 210, 0.16); }
+.hp-track i { display: block; height: 100%; width: 100%; background: var(--gold); transition: width 0.12s steps(10); }
+.hp-track.enemy i { background: var(--red-hi); margin-left: auto; }
 .vs-seal {
-  width: 22px; height: 22px;
-  display: flex; align-items: center; justify-content: center;
-  background: var(--sun-red);
-  border: 1px solid rgba(242, 232, 213, 0.5);
-  font-size: 11px;
+  width: 20px; height: 20px; display: flex; align-items: center; justify-content: center;
+  background: var(--red); font-size: 10px;
+  box-shadow: inset 0 -2px 0 var(--red-lo);
 }
 .parry-btn {
-  position: absolute;
-  left: 50%;
-  top: 52%;
-  transform: translate(-50%, -50%);
-  padding: 8px 20px;
-  background: linear-gradient(180deg, #dc4c42, #99221c);
-  border: 1px solid #f5d88b;
+  position: absolute; left: 50%; top: 48%; transform: translate(-50%, -50%);
+  padding: 6px 16px;
+  background: var(--red);
   color: var(--paper);
-  font-size: 14px;
-  letter-spacing: 0.22em;
-  box-shadow: 0 0 22px rgba(214, 69, 65, 0.72);
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
   z-index: 18;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 230, 170, 0.42),
+    inset 0 -2px 0 var(--red-lo),
+    0 -2px 0 0 #f6d57a, 0 2px 0 0 #f6d57a, -2px 0 0 0 #f6d57a, 2px 0 0 0 #f6d57a;
 }
+.parry-btn:active { transform: translate(-50%, calc(-50% + 2px)); }
 
-/* === 5 秒大货拉扯水墨张力条 === */
-.tension-box {
-  position: absolute;
-  left: 50%;
-  bottom: 118px;
-  transform: translateX(-50%);
-  width: min(240px, 76%);
-  padding: 8px 12px;
-  background: var(--indigo-deep);
-  border: 1px solid var(--gold-line);
-  z-index: 16;
-  text-align: center;
-}
-.tension-label { font-size: 11px; letter-spacing: 0.14em; color: #f4d68c; margin-bottom: 6px; }
-.tension-track {
-  position: relative;
-  height: 8px;
-  background: rgba(242, 232, 213, 0.14);
-  border: 1px solid rgba(201, 162, 39, 0.35);
-}
-.tension-safe {
-  position: absolute;
-  left: 28%; width: 44%; top: 0; bottom: 0;
-  background: rgba(201, 162, 39, 0.28);
-}
-#tensionNeedle {
-  position: absolute;
-  top: -2px; bottom: -2px; width: 4px; left: 50%;
-  background: var(--paper);
-  box-shadow: 0 0 6px #fff;
-}
-.pull-prog { margin-top: 6px; height: 3px; background: rgba(242, 232, 213, 0.12); }
-.pull-prog i { display: block; height: 100%; width: 0%; background: var(--sun-red); }
-
-/* === 2 秒极速出货水墨签 === */
+/* === 极速出货轻盈像素水墨签 === */
 .loot-card {
   position: absolute;
-  left: 50%;
-  bottom: 114px;
+  left: 50%; bottom: 88px;
   transform: translateX(-50%);
-  width: min(252px, 80%);
-  padding: 11px 14px;
-  background: linear-gradient(180deg, rgba(20, 38, 60, 0.94), rgba(11, 22, 36, 0.96));
-  border: 1px solid var(--gold);
-  box-shadow: inset 0 0 0 1px rgba(242, 232, 213, 0.12), 0 12px 32px rgba(0, 0, 0, 0.65);
+  width: min(230px, 76%);
+  padding: 9px 12px;
   z-index: 17;
   text-align: center;
 }
-.loot-head { display: flex; justify-content: center; gap: 6px; font-size: 10.5px; letter-spacing: 0.14em; }
-.loot-tier { padding: 1px 6px; border: 1px solid currentColor; }
-.loot-slot { color: var(--paper-dim); padding: 1px 4px; }
-.loot-name { margin-top: 5px; font-size: 16px; letter-spacing: 0.14em; color: var(--paper); }
-.loot-stat { margin-top: 3px; font-size: 11px; color: #edd79b; letter-spacing: 0.06em; }
-.loot-diff { margin-top: 2px; font-size: 10.5px; color: var(--paper-dim); }
-.loot-actions { margin-top: 10px; display: flex; gap: 8px; }
-.btn-ink, .btn-vermilion {
-  flex: 1;
-  padding: 6px 8px;
-  font-size: 12px;
-  letter-spacing: 0.16em;
-  border: 1px solid var(--gold-line);
-}
-.btn-ink { background: rgba(242, 232, 213, 0.08); color: var(--paper); }
-.btn-vermilion {
-  background: linear-gradient(180deg, var(--sun-red), var(--sun-red-deep));
-  border-color: rgba(242, 209, 121, 0.72);
-  color: var(--paper);
-}
+.loot-head { display: flex; justify-content: center; gap: 6px; font-size: 10px; letter-spacing: 0.12em; }
+.loot-tier { padding: 0 5px; border: 1px solid currentColor; }
+.loot-slot { color: var(--paper-dim); }
+.loot-name { margin-top: 4px; font-size: 14px; letter-spacing: 0.12em; text-shadow: 1px 1px 0 #04080f; }
+.loot-stat { margin-top: 2px; font-size: 10.5px; color: #edd79b; }
+.loot-diff { margin-top: 2px; font-size: 10px; color: var(--paper-dim); }
+.loot-actions { margin-top: 8px; display: flex; gap: 8px; }
 
-/* === 极简浮动悟道提示 === */
+.px-btn {
+  flex: 1;
+  padding: 4px 6px;
+  background: rgba(240, 230, 210, 0.08);
+  color: var(--paper);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  box-shadow: 0 -2px 0 0 var(--gold-dim), 0 2px 0 0 var(--gold-dim), -2px 0 0 0 var(--gold-dim), 2px 0 0 0 var(--gold-dim);
+}
+.px-btn.red {
+  background: var(--red);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 224, 178, 0.3),
+    inset 0 -2px 0 var(--red-lo),
+    0 -2px 0 0 #e6c366, 0 2px 0 0 #e6c366, -2px 0 0 0 #e6c366, 2px 0 0 0 #e6c366;
+}
+.px-btn:active { transform: translateY(2px); }
+
+/* === 像素浮动悟道/大货提示 === */
 .toast-msg {
   position: absolute;
-  left: 50%;
-  top: 23%;
+  left: 50%; top: 20%;
   transform: translateX(-50%);
-  padding: 5px 14px;
-  background: rgba(12, 24, 38, 0.84);
-  border-top: 1px solid var(--gold-line);
-  border-bottom: 1px solid var(--gold-line);
+  padding: 4px 12px;
+  background: rgba(8, 16, 28, 0.78);
   color: var(--paper);
-  font-size: 12px;
-  letter-spacing: 0.14em;
+  font-size: 11px;
+  letter-spacing: 0.12em;
   white-space: nowrap;
   z-index: 20;
   pointer-events: none;
+  box-shadow: 0 -2px 0 0 var(--gold-dim), 0 2px 0 0 var(--gold-dim), -2px 0 0 0 var(--gold-dim), 2px 0 0 0 var(--gold-dim);
 }
 
-/* === 折叠次级条（天象 / 姿态） === */
+/* === 折叠次级微条（极轻通透像素条，回归旧版天象条美感） === */
 .sub-drawer {
-  position: absolute;
-  left: 50%;
-  bottom: 106px;
-  transform: translateX(-50%);
-  z-index: 15;
+  position: absolute; left: 50%; bottom: 82px; transform: translateX(-50%); z-index: 15;
 }
-.sub-row {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 4px 8px;
-  background: var(--indigo-deep);
-  border: 1px solid var(--gold-line);
+.px-strip {
+  display: flex; align-items: center; gap: 2px;
+  padding: 3px 6px;
+  background: var(--ink);
   white-space: nowrap;
+  box-shadow: 0 -2px 0 0 rgba(212, 173, 66, 0.35), 0 2px 0 0 rgba(212, 173, 66, 0.35), -2px 0 0 0 rgba(212, 173, 66, 0.35), 2px 0 0 0 rgba(212, 173, 66, 0.35);
 }
-.sub-row button {
-  padding: 3px 7px;
-  font-size: 11px;
+.px-strip button {
+  padding: 2px 7px;
+  font-size: 10.5px;
   letter-spacing: 0.08em;
   color: var(--paper-dim);
 }
-.sub-row button.active {
+.px-strip button.active {
   color: #f6d57a;
-  border-bottom: 1px solid var(--gold);
+  box-shadow: inset 0 -2px 0 var(--gold);
 }
 
-/* === 6 槽人舟宣纸暗金卷轴面板 === */
+/* === 6 槽人舟轻盈像素卷轴 === */
 .gear-drawer {
   position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 106px;
-  padding: 10px 12px;
-  background: linear-gradient(180deg, rgba(18, 34, 54, 0.95), rgba(10, 20, 34, 0.97));
-  border: 1px solid var(--gold);
-  box-shadow: inset 0 0 0 1px rgba(242, 232, 213, 0.1), 0 14px 36px rgba(0, 0, 0, 0.72);
+  left: 14px; right: 14px; bottom: 84px;
+  padding: 8px 10px;
   z-index: 18;
 }
 .drawer-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--gold-line);
-  font-size: 13px;
-  letter-spacing: 0.14em;
+  display: flex; align-items: baseline; justify-content: space-between;
+  padding-bottom: 5px;
+  border-bottom: 2px solid rgba(212, 173, 66, 0.32);
+  font-size: 12px; letter-spacing: 0.14em;
 }
-.drawer-sub { font-size: 10px; color: #e8cf8e; letter-spacing: 0.04em; }
-.drawer-close { font-size: 11px; color: var(--paper-dim); padding: 1px 4px; }
-.gear-grid {
-  margin-top: 8px;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
+.drawer-sub { font-size: 10px; color: #edd79b; letter-spacing: 0.02em; }
+.drawer-close { font-size: 10.5px; color: var(--paper-dim); padding: 0 4px; }
+.gear-grid { margin-top: 7px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .gear-cell {
-  padding: 6px;
-  background: rgba(242, 232, 213, 0.05);
-  border: 1px solid rgba(201, 162, 39, 0.3);
+  padding: 5px;
+  background: rgba(240, 230, 210, 0.04);
+  border: 2px solid rgba(212, 173, 66, 0.25);
   text-align: left;
 }
-.gear-cell-slot { font-size: 9.5px; color: var(--paper-dim); letter-spacing: 0.08em; }
-.gear-cell-name { margin-top: 2px; font-size: 11.5px; color: var(--paper); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gear-cell-stat { margin-top: 2px; font-size: 9.5px; color: #e8cf8e; }
+.gear-cell-slot { font-size: 9px; color: var(--paper-dim); }
+.gear-cell-name { margin-top: 2px; font-size: 11px; color: var(--paper); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gear-cell-stat { margin-top: 2px; font-size: 9px; color: #edd79b; }
 .drawer-foot { margin-top: 8px; display: flex; gap: 8px; }
 
-/* === 底部朱砂主印 + 靛蓝暗金导航 === */
+/* === 底部轻盈悬浮像素动作印 + 透底细字像素导航 === */
 #dockWrap {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 0; right: 0;
+  bottom: max(12px, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
   z-index: 14;
-  transition: opacity 0.35s ease;
+  pointer-events: none;
+  transition: opacity 0.3s;
 }
-.main-cta-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.vermilion-cta {
-  min-width: 148px;
-  padding: 7px 22px 6px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  background: linear-gradient(180deg, #d64541, #9a241f);
-  border: 1px solid #e7c56b;
-  box-shadow:
-    inset 0 0 0 1px rgba(242, 232, 213, 0.25),
-    0 6px 20px rgba(0, 0, 0, 0.58);
-  transition: transform 0.1s ease, filter 0.15s ease;
-}
-.vermilion-cta:active { transform: scale(0.96); filter: brightness(1.08); }
-.cta-main { font-size: 14.5px; font-weight: 600; letter-spacing: 0.24em; color: var(--paper); text-indent: 0.24em; }
-.cta-sub { margin-top: 1px; font-size: 9.5px; letter-spacing: 0.16em; color: rgba(242, 232, 213, 0.8); }
-
-.auto-seal {
-  width: 40px;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--indigo-deep);
-  border: 1px solid var(--gold-line);
-  color: var(--paper-dim);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-}
-.auto-seal.active {
-  border-color: var(--gold);
-  color: #f6d57a;
-  background: rgba(201, 162, 39, 0.18);
-}
-
-.nav-bar {
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  background: linear-gradient(180deg, rgba(16, 31, 50, 0.92), rgba(8, 16, 28, 0.96));
-  border-top: 1px solid var(--gold-line);
-  padding: 6px 8px max(8px, env(safe-area-inset-bottom));
-}
-.nav-tab {
-  padding: 4px 0;
-  font-size: 12px;
+.action-row { pointer-events: auto; display: flex; align-items: center; gap: 10px; }
+.px-cta {
+  min-width: 112px;
+  padding: 6px 16px;
+  background: var(--red);
+  color: var(--paper);
+  font-size: 12.5px;
+  font-weight: 600;
   letter-spacing: 0.2em;
   text-indent: 0.2em;
-  color: var(--paper-dim);
-  position: relative;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 224, 178, 0.34),
+    inset 0 -2px 0 var(--red-lo),
+    0 -2px 0 0 #e6c366, 0 2px 0 0 #e6c366, -2px 0 0 0 #e6c366, 2px 0 0 0 #e6c366,
+    0 4px 0 0 rgba(4, 8, 14, 0.55);
 }
-.nav-tab.active { color: #f6d57a; }
-.nav-tab.active::after {
-  content: "";
-  position: absolute;
-  left: 32%; right: 32%; bottom: 0;
-  height: 1.5px;
-  background: var(--gold);
+.px-cta:active { transform: translateY(2px); }
+
+.px-side {
+  padding: 5px 10px;
+  background: var(--ink);
+  color: var(--paper-dim);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  box-shadow: 0 -2px 0 0 rgba(212, 173, 66, 0.36), 0 2px 0 0 rgba(212, 173, 66, 0.36), -2px 0 0 0 rgba(212, 173, 66, 0.36), 2px 0 0 0 rgba(212, 173, 66, 0.36);
+}
+.px-side.active {
+  color: #f6d57a;
+  background: rgba(212, 173, 66, 0.20);
+  box-shadow: 0 -2px 0 0 var(--gold), 0 2px 0 0 var(--gold), -2px 0 0 0 var(--gold), 2px 0 0 0 var(--gold);
+}
+.px-side:active { transform: translateY(2px); }
+
+.px-nav {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px;
+  background: var(--ink);
+  box-shadow: 0 -2px 0 0 rgba(212, 173, 66, 0.30), 0 2px 0 0 rgba(212, 173, 66, 0.30), -2px 0 0 0 rgba(212, 173, 66, 0.30), 2px 0 0 0 rgba(212, 173, 66, 0.30);
+}
+.nav-tab {
+  padding: 2px 9px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+  color: var(--paper-dim);
+}
+.nav-tab.active {
+  color: #f6d57a;
+  box-shadow: inset 0 -2px 0 var(--gold);
 }
 
 /* 横屏紧凑适配 */
-#stage.landscape .gear-drawer { left: 50%; right: auto; width: 420px; transform: translateX(-50%); bottom: 96px; }
-#stage.landscape .nav-bar { width: 320px; border: 1px solid var(--gold-line); border-bottom: 0; }
-#stage.landscape #vertScroll { top: 54px; }
+#stage.landscape .gear-drawer { left: 50%; right: auto; width: 390px; transform: translateX(-50%); bottom: 78px; }
+#stage.landscape #vertScroll { top: 48px; }
 
-#stage.in-combat #vertScroll {
-  opacity: 0;
-  pointer-events: none;
-}
-
+#stage.in-combat #vertScroll { opacity: 0; pointer-events: none; }
 #stage.clean #masthead,
 #stage.clean #vertScroll,
 #stage.clean #dockWrap,
 #stage.clean #subDrawer,
 #stage.clean #gearDrawer,
-#stage.clean #epiphanyOrb {
-  opacity: 0;
-  pointer-events: none;
-}</style>
+#stage.clean #epiphanyOrb { opacity: 0; pointer-events: none; }</style>
 </head>
 <body>
   <main id="stage">
@@ -537,41 +427,39 @@ button {
     <div class="letterbox top" aria-hidden="true"></div>
     <div class="letterbox bottom" aria-hidden="true"></div>
 
-    <!-- 顶部极简修行名帖（靛蓝暗金细线 + 朱砂境界印） -->
+    <!-- 顶部无厚墙轻盈像素状态条 -->
     <header id="masthead">
-      <div class="cult-plate">
-        <div class="realm-seal" id="realmSeal">武</div>
-        <div class="cult-meta">
-          <div class="cult-row">
+      <div class="cult-strip">
+        <span class="px-seal" id="realmSeal">武</span>
+        <div class="cult-info">
+          <div class="cult-line">
             <span id="realmName">武道绝巅</span>
             <span class="cult-pow" id="powerText">战 120</span>
           </div>
-          <div class="qi-bar"><i id="qiFill"></i></div>
-          <div class="res-row">
-            <span>灵饵 <b id="baitNum">48</b></span>
-            <span>灵石 <b id="stoneNum">0</b></span>
+          <div class="px-bar"><i id="qiFill"></i></div>
+          <div class="res-line">
+            <span>饵 <b id="baitNum">48</b></span>
+            <span>石 <b id="stoneNum">0</b></span>
             <span id="distReadout">0.0 里</span>
           </div>
         </div>
       </div>
       <div class="top-tools">
-        <button type="button" class="mini-seal" id="btnOrient" title="横竖屏">横</button>
-        <button type="button" class="mini-seal" id="btnHide" title="净屏">净</button>
+        <button type="button" class="px-mini" id="btnOrient" title="横竖屏">横</button>
+        <button type="button" class="px-mini" id="btnHide" title="净屏">净</button>
       </div>
     </header>
 
-    <!-- 右侧东方竖排宣纸书法短题（不遮主体，顿悟时切换悟道短句） -->
+    <!-- 右侧东方竖排短题 -->
     <aside id="vertScroll" aria-hidden="true">
-      <span class="vert-stamp" id="seaStamp">沧溟</span>
+      <span class="vert-stamp" id="seaStamp">日出</span>
       <span class="vert-text" id="vertPoem">一叶扁舟独问道</span>
     </aside>
 
-    <!-- 海面顿悟光印（非垂钓态偶现，点按吸纳暴涨修为） -->
-    <button type="button" id="epiphanyOrb" class="epiphany-orb hidden" aria-label="顿悟">
-      <span class="orb-core">悟</span>
-    </button>
+    <!-- 海面顿悟像素光印 -->
+    <button type="button" id="epiphanyOrb" class="epiphany-orb hidden" aria-label="顿悟">悟</button>
 
-    <!-- 实景 10 秒战斗血条与破招提示 -->
+    <!-- 实景战斗极简像素血条与破招印 -->
     <section id="combatHud" class="combat-hud hidden" aria-live="polite">
       <div class="hp-col">
         <span class="hp-name">孤舟剑客</span>
@@ -585,37 +473,27 @@ button {
     </section>
     <button type="button" id="parryBtn" class="parry-btn hidden">破招一剑</button>
 
-    <!-- 5 秒大货拉扯水墨张力条 -->
-    <section id="tensionBox" class="tension-box hidden">
-      <div class="tension-label" id="tensionLabel">深渊大货 · 按住收线</div>
-      <div class="tension-track">
-        <div class="tension-safe"></div>
-        <i id="tensionNeedle"></i>
-      </div>
-      <div class="pull-prog"><i id="pullFill"></i></div>
-    </section>
-
-    <!-- 2 秒极速引灵出货水墨签 -->
-    <section id="lootCard" class="loot-card hidden" aria-live="polite">
+    <!-- 极速出货轻盈像素水墨签 -->
+    <section id="lootCard" class="px-panel loot-card hidden" aria-live="polite">
       <div class="loot-head">
         <span class="loot-tier" id="lootTier">灵品</span>
         <span class="loot-slot" id="lootSlot">佩剑</span>
       </div>
       <div class="loot-name" id="lootName">青锋寒铁剑</div>
-      <div class="loot-stat" id="lootStat">攻 +18 · 暴击 +4%</div>
-      <div class="loot-diff" id="lootDiff">较当前 战力 +26</div>
+      <div class="loot-stat" id="lootStat">攻+18 · 暴+4%</div>
+      <div class="loot-diff" id="lootDiff">战力 +26</div>
       <div class="loot-actions">
-        <button type="button" class="btn-ink" id="btnMelt">化灵</button>
-        <button type="button" class="btn-vermilion" id="btnEquip">换上</button>
+        <button type="button" class="px-btn" id="btnMelt">化灵</button>
+        <button type="button" class="px-btn red" id="btnEquip">换上</button>
       </div>
     </section>
 
-    <!-- 极简浮动提示句（顿悟 / 突破 / 化灵 / 离线日志） -->
+    <!-- 轻盈像素浮动提示 -->
     <div id="toastMsg" class="toast-msg hidden"></div>
 
-    <!-- 折叠次级条：天象 / 姿态微卷（平时隐藏，保持 85%+ 净空） -->
+    <!-- 折叠次级微条：天象 / 姿态（回归极轻半透像素美学） -->
     <div id="subDrawer" class="sub-drawer hidden">
-      <div class="sub-row hidden" id="weatherDock">
+      <div class="px-strip hidden" id="weatherDock">
         <button type="button" data-w="sunrise" class="active">日出</button>
         <button type="button" data-w="sun">烈日</button>
         <button type="button" data-w="sunset">日落</button>
@@ -624,39 +502,38 @@ button {
         <button type="button" data-w="storm">暴雨</button>
         <button type="button" id="btnBolt">引雷</button>
       </div>
-      <div class="sub-row hidden" id="poseDock">
-        <button type="button" data-p="0">立·观海</button>
-        <button type="button" data-p="1" class="active">坐·吐纳</button>
-        <button type="button" data-p="2">卧·小憩</button>
+      <div class="px-strip hidden" id="poseDock">
+        <button type="button" data-p="0">立</button>
+        <button type="button" data-p="1" class="active">坐</button>
+        <button type="button" data-p="2">卧</button>
         <button type="button" id="btnView">留白</button>
       </div>
     </div>
 
-    <!-- 6 槽人舟宣纸暗金卷轴面板 -->
-    <section id="gearDrawer" class="gear-drawer hidden" aria-label="人舟道场">
+    <!-- 6 槽人舟像素卷轴面板 -->
+    <section id="gearDrawer" class="px-panel gear-drawer hidden" aria-label="人舟道场">
       <div class="drawer-head">
-        <span>人舟道场</span>
-        <span class="drawer-sub" id="gearSub">攻 24 · 血 180 · 暴 8% · 闪 6%</span>
-        <button type="button" class="drawer-close" id="btnCloseGear">收卷</button>
+        <span>人舟</span>
+        <span class="drawer-sub" id="gearSub">攻 24 · 血 180</span>
+        <button type="button" class="drawer-close" id="btnCloseGear">收</button>
       </div>
       <div class="gear-grid" id="gearGrid"></div>
       <div class="drawer-foot">
-        <button type="button" class="btn-ink" id="btnBreak">突破境界</button>
-        <button type="button" class="btn-ink" id="btnRefine">祭炼灵竿</button>
+        <button type="button" class="px-btn" id="btnBreak">渡劫破境</button>
+        <button type="button" class="px-btn" id="btnRefine">祭炼灵竿</button>
       </div>
     </section>
 
-    <!-- 底部主动作朱砂印 + 4 格靛蓝暗金极简导航 -->
+    <!-- 底部轻盈悬浮像素印 + 极简透底导航（不占满宽黑条） -->
     <footer id="dockWrap">
-      <div class="main-cta-row">
-        <button type="button" class="auto-seal" id="btnAutoFish" title="龟息托管自动引灵">托管</button>
-        <button type="button" class="vermilion-cta" id="btnMainAction">
-          <span class="cta-main" id="ctaMainText">引灵垂钓</span>
-          <span class="cta-sub" id="ctaSubText">潜海捞珍</span>
+      <div class="action-row">
+        <button type="button" class="px-side" id="btnAutoFish" title="龟息托管">托管</button>
+        <button type="button" class="px-cta" id="btnMainAction">
+          <span id="ctaMainText">引灵垂钓</span>
         </button>
-        <button type="button" class="auto-seal" id="btnBattle" title="巡海除妖">巡海</button>
+        <button type="button" class="px-side" id="btnBattle" title="巡海除妖">巡海</button>
       </div>
-      <nav class="nav-bar" aria-label="主导航">
+      <nav class="px-nav" aria-label="主导航">
         <button type="button" class="nav-tab active" data-tab="cult">修炼</button>
         <button type="button" class="nav-tab" data-tab="fish">垂钓</button>
         <button type="button" class="nav-tab" data-tab="gear">人舟</button>
@@ -1033,21 +910,52 @@ vec3 starField(vec2 pix, float horizonPx) {
   return tint * star * 1.25 * starsAmt * skyMask;
 }
 
-// 干净实心像素日月盘（柔和大气光晕移至高清合成层，彻底告别粗糙同心光带！）
+// 远景高辨识度像素日月：太阳炽白核+熔金+赤橘日轮+十字霞芒；月亮冷银+月海暗斑+盈凸冷影
 vec4 pixelCelestial(vec2 pix, float horizonPx) {
   float radN = uSunCfg.z;
   if (radN < 0.002 || pix.y >= horizonPx + 1.0) return vec4(0.0);
   vec2 center = floor(uSunCfg.xy * uLogical);
-  float radPx = max(6.0, radN * uLogical.y * 1.06);
+  float radPx = max(5.0, floor(radN * uLogical.y + 0.5));
   vec2 d = floor(pix) - center;
   float dist = length(d);
-  if (dist >= radPx) return vec4(0.0);
 
+  // 星夜明月：清冷银白 + 明显月海暗纹 + 右下盈凸月影弧，绝无十字芒
   if (uSunCfg.w > 0.5) {
-    float mare = step(0.56, vnoise(d * 0.24 + vec2(3.1, 1.7)));
-    return vec4(mix(vec3(0.96, 0.98, 0.90), vec3(0.76, 0.85, 0.84), mare * 0.42), 1.0);
+    if (dist >= radPx) return vec4(0.0);
+    float nr = dist / radPx;
+    // 月牙/盈凸暗侧（右下侧柔和冷蓝月影）
+    float cres = smoothstep(-radPx * 0.15, radPx * 0.55, d.x * 0.72 + d.y * 0.48);
+    float mare1 = step(0.54, vnoise(d * 0.32 + vec2(2.3, 4.1)));
+    float mare2 = step(0.62, vnoise(d * 0.55 + vec2(8.7, 1.9)));
+    vec3 moonLit = vec3(0.95, 0.98, 1.00);
+    vec3 moonMare = vec3(0.68, 0.78, 0.86);
+    vec3 moonShd = mix(uSkyMid * 1.15, vec3(0.32, 0.44, 0.62), 0.55);
+    vec3 col = mix(moonLit, moonMare, (mare1 * 0.52 + mare2 * 0.32));
+    col = mix(col, moonShd, step(0.52, cres) * 0.58 * step(0.35, nr));
+    return vec4(col, 1.0);
   }
-  return vec4(mix(uSunCol * 1.12, vec3(1.32, 1.22, 0.96), 0.58), 1.0);
+
+  // 远景炽日：3 阶色温日轮（炽白心 -> 暖金中圈 -> 朱橘外缘）
+  if (dist < radPx) {
+    float nr = dist / radPx;
+    vec3 coreCol = vec3(1.00, 0.99, 0.92);
+    vec3 midCol  = mix(vec3(1.00, 0.84, 0.42), uSunCol * 0.85, 0.42);
+    vec3 edgeCol = mix(vec3(0.96, 0.48, 0.18), uSunCol * 0.68, 0.35);
+    vec3 sunDisk = nr < 0.52 ? coreCol : (nr < 0.82 ? midCol : edgeCol);
+    return vec4(sunDisk, 1.0);
+  }
+
+  // 太阳专属细腻像素霞芒（水平朝霞拉伸 + 极细 1px 十字微芒，彻底区别于月亮，绝非粗环！）
+  float ax = abs(d.x);
+  float ay = abs(d.y);
+  float rayX = step(ay, 0.5) * sat(1.0 - (ax - radPx) / (radPx * 1.85)) * step(radPx, ax);
+  float rayY = step(ax, 0.5) * sat(1.0 - (ay - radPx) / (radPx * 1.25)) * step(radPx, ay);
+  // 贴近日轮外 2px 水平暖橘日晕微光（用 dither 轻柔过渡，不画硬圆环）
+  float warmStreak = exp(-ay / (radPx * 0.55)) * exp(-ax / (radPx * 2.8)) * 0.34;
+  float spark = max(rayX * 0.48, rayY * 0.34) + warmStreak;
+  if (spark < 0.06) return vec4(0.0);
+  vec3 rayCol = mix(vec3(1.0, 0.68, 0.28), vec3(1.0, 0.94, 0.72), max(rayX, rayY));
+  return vec4(rayCol * spark * uSunGlow, 0.0);
 }
 
 // 定期掠过日月前方的像素飞鸟群（3-4 只 3px 振翅剪影鸟）
@@ -1080,41 +988,56 @@ float pixelBirds(vec2 pix, float horizonPx) {
   return hit * step(pix.y, horizonPx - 6.0);
 }
 
-// 硬边错落像素云朵（恒定单调向左缓慢漂移；太阳前自动留白清透，不挡朝阳！）
+// 硬边错落像素云朵（自然飘过太阳前方，近太阳处透出暖金穿云镶边！）
 vec4 pixelClouds(vec2 pix, float horizonPx) {
   if (pix.y >= horizonPx - 4.0) return vec4(0.0);
   vec2 ip = floor(pix);
   float wx1 = ip.x + uWorldX * 0.06 + uTime * 1.45;
   float wx2 = ip.x + uWorldX * 0.13 + uTime * 2.55;
-
-  // 太阳盘周围避让掩码（白昼/日出/日落时彻底清掉太阳前的横云带，画面清透大气！）
-  float sunClear = 1.0;
-  if (uSunCfg.z > 0.002 && uSunCfg.w < 0.5) {
-    vec2 sunC = floor(uSunCfg.xy * uLogical);
-    float radPx = max(6.0, uSunCfg.z * uLogical.y * 1.06);
-    float dSun = length((ip - sunC) * vec2(0.72, 1.0));
-    sunClear = smoothstep(radPx * 1.85, radPx * 3.10, dSun);
-  }
+  float wx3 = ip.x + uWorldX * 0.18 + uTime * 3.10;
 
   // 云层 1：高空疏朗断开的小云团
-  float band1 = exp(-pow((ip.y - horizonPx * 0.22) / (horizonPx * 0.10), 2.0));
-  float break1 = smoothstep(0.34, 0.74, vnoise(vec2(wx1 * 0.011 + 4.1, 2.3)));
+  float band1 = exp(-pow((ip.y - horizonPx * 0.24) / (horizonPx * 0.10), 2.0));
+  float break1 = smoothstep(0.32, 0.72, vnoise(vec2(wx1 * 0.011 + 4.1, 2.3)));
   float n1 = fbm(vec2(wx1 * 0.026, ip.y * 0.16)) * (0.65 + 0.35 * break1);
-  float c1 = step(0.65, n1 * 0.84 + band1 * 0.22) * sunClear;
+  float c1 = step(0.64, n1 * 0.84 + band1 * 0.22);
 
-  // 云层 2：中低空轻盈远云（避开太阳盘，只在远方天际舒展）
-  float band2 = exp(-pow((ip.y - horizonPx * 0.44) / (horizonPx * 0.09), 2.0));
-  float break2 = smoothstep(0.32, 0.72, vnoise(vec2(wx2 * 0.014 + 13.7, 5.9)));
-  float n2 = fbm(vec2(wx2 * 0.032 + 19.3, ip.y * 0.22 + 7.1)) * (0.68 + 0.32 * break2);
-  float c2 = step(0.66, n2 * 0.82 + band2 * 0.22) * sunClear;
+  // 云层 2：中空浮云（自然流经太阳所在高度带，疏朗断开不连成死带）
+  float band2 = exp(-pow((ip.y - horizonPx * 0.48) / (horizonPx * 0.11), 2.0));
+  float break2 = smoothstep(0.30, 0.70, vnoise(vec2(wx2 * 0.015 + 13.7, 5.9)));
+  float n2 = fbm(vec2(wx2 * 0.032 + 19.3, ip.y * 0.22 + 7.1)) * (0.66 + 0.34 * break2);
+  float c2 = step(0.65, n2 * 0.82 + band2 * 0.23);
 
-  float cloud = max(c1 * 0.72, c2);
+  // 云层 3：轻纱低云（细长金边薄云半掩朝阳下半部，增强自然穿云层次）
+  float sunY = uSunCfg.y * uLogical.y;
+  float band3 = exp(-pow((ip.y - (sunY + 3.0)) / 6.5, 2.0));
+  float break3 = smoothstep(0.30, 0.68, vnoise(vec2(wx3 * 0.018 + 6.4, 9.2)));
+  float n3 = fbm(vec2(wx3 * 0.036 + 3.2, ip.y * 0.26 + 1.4)) * (0.45 + 0.55 * break3);
+  float c3 = step(0.49, n3 * 0.72 + band3 * 0.36) * step(0.002, uSunCfg.z);
+
+  float cloud = max(max(c1 * 0.72, c2), c3 * 0.85);
   if (cloud < 0.05) return vec4(0.0);
-  float hi = step(0.71, max(n1 * 0.84 + band1 * 0.22, n2 * 0.82 + band2 * 0.22));
-  vec3 cLo = mix(uSkyMid * 0.92, uSkyLow * 0.72, 0.35);
-  vec3 cHi = mix(uSkyLow * 0.72, uCloudHi * 0.95, 0.55);
+
+  // 计算与日月距离，给飘过太阳前/近旁的云朵镀上暖金透光镶边（银边/金边散射）
+  float sunRim = 0.0;
+  float overSun = 0.0;
+  if (uSunCfg.z > 0.002) {
+    vec2 sunC = floor(uSunCfg.xy * uLogical);
+    float radPx = max(5.0, floor(uSunCfg.z * uLogical.y + 0.5));
+    float dSun = length((ip - sunC) * vec2(0.76, 1.0));
+    sunRim = exp(-dSun / (radPx * 2.4)) * uSunGlow;
+    overSun = smoothstep(radPx * 1.15, radPx * 0.65, length(ip - sunC));
+  }
+
+  float hi = step(0.70, max(n1 * 0.84 + band1 * 0.22, n2 * 0.82 + band2 * 0.23));
+  vec3 cLo = mix(uSkyMid * 0.88, uSkyLow * 0.74, 0.38);
+  vec3 cHi = mix(uSkyLow * 0.78, uCloudHi * 1.02, 0.58);
   vec3 cCol = mix(cLo, cHi, hi);
-  return vec4(cCol, cloud * (0.36 + 0.26 * c2));
+  // 太阳近旁薄云泛暖金透射光，半掩日轮而不死黑
+  vec3 rimTint = uSunCfg.w > 0.5 ? vec3(0.72, 0.86, 1.0) : vec3(1.0, 0.76, 0.38);
+  cCol = mix(cCol, rimTint, sat(sunRim * (0.52 + 0.35 * c3)));
+  float alpha = cloud * (0.42 + 0.28 * max(c2, c3)) * mix(1.0, 0.76, overSun);
+  return vec4(cCol, alpha);
 }
 
 // 极稀疏远海淡墨仙岛（大部分航程虚无海天一色）
@@ -1901,8 +1824,12 @@ void main() {
     vec2 ds = suv - uSunHalo.xy;
     ds.x *= aspect;
     float d = length(ds);
-    float r = max(0.02, uSunHalo.z);
-    float g = exp(-d / (r * 1.6)) * 0.24 + exp(-d / (r * 4.5)) * 0.11;
+    float r = max(0.018, uSunHalo.z);
+    // 太阳暖阳带水平朝霞微散射，月亮仅柔和圆形清辉
+    float isWarmSun = step(uSunHaloCol.b * 1.15, uSunHaloCol.r);
+    float dHoriz = length(vec2(ds.x * 0.42, ds.y * 1.35));
+    float g = exp(-d / (r * 1.9)) * 0.26 + exp(-d / (r * 5.2)) * 0.13
+            + isWarmSun * exp(-dHoriz / (r * 3.8)) * 0.12;
     col += uSunHaloCol * g * uSunHalo.w;
   }
 
@@ -1944,7 +1871,7 @@ const Themes = (() => {
       rimCol: [1.15, 0.72, 0.34],
       sunCol: [1.55, 0.96, 0.44],
       arcPhase: 0.14, // 偏右刚跃出海面，继续向左缓缓升起
-      sunSize: 0.044,
+      sunSize: 0.024,
       sunGlow: 0.92,
       isMoon: 0,
       lamp: 0.0, // 白昼/日出不亮灯
@@ -1975,7 +1902,7 @@ const Themes = (() => {
       rimCol: [1.28, 1.22, 0.96],
       sunCol: [1.72, 1.62, 1.28],
       arcPhase: 0.48, // 中天高悬，继续缓缓向西偏移
-      sunSize: 0.032,
+      sunSize: 0.020,
       sunGlow: 1.0,
       isMoon: 0,
       lamp: 0.0,
@@ -2006,7 +1933,7 @@ const Themes = (() => {
       rimCol: [1.32, 0.58, 0.22],
       sunCol: [1.62, 0.68, 0.22],
       arcPhase: 0.86, // 偏左低垂西沉
-      sunSize: 0.054,
+      sunSize: 0.028,
       sunGlow: 0.96,
       isMoon: 0,
       lamp: 0.0, // 日落余晖犹存，未入夜不亮灯
@@ -2036,7 +1963,7 @@ const Themes = (() => {
       rimCol: [0.28, 0.40, 0.60],
       sunCol: [0.54, 0.70, 0.96],
       arcPhase: 0.32, // 皎月自右向中天缓移
-      sunSize: 0.033,
+      sunSize: 0.023,
       sunGlow: 0.35,
       isMoon: 1,
       lamp: 1.0, // 夜晚亮船首孤灯！
@@ -2066,7 +1993,7 @@ const Themes = (() => {
       rimCol: [0.48, 0.58, 0.60],
       sunCol: [0.56, 0.62, 0.60],
       arcPhase: 0.42,
-      sunSize: 0.045,
+      sunSize: 0.024,
       sunGlow: 0.25,
       isMoon: 0,
       lamp: 0.0, // 白昼烟雨不亮灯
@@ -2185,6 +2112,101 @@ const Themes = (() => {
   }
 
   return { ORDER, PRESETS, sunArcPos, sampleDayCycle, clone, blendToObj }
+})()
+
+// === sound_fx.js ===
+// 沧溟寻仙 · 零依赖 Web Audio 东方五声古风/像素音效合成器
+const SoundFX = (() => {
+  let ctx = null
+
+  function ensure() {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext
+      if (!AC) return null
+      ctx = new AC()
+    }
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+    return ctx
+  }
+
+  function tone(freq, dur, type, vol, delay = 0, slideTo = 0) {
+    const c = ensure()
+    if (!c) return
+    const t0 = c.currentTime + delay
+    const osc = c.createOscillator()
+    const g = c.createGain()
+    osc.type = type
+    osc.frequency.setValueAtTime(freq, t0)
+    if (slideTo > 0) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur)
+    g.gain.setValueAtTime(0.0001, t0)
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.012)
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur)
+    osc.connect(g)
+    g.connect(c.destination)
+    osc.start(t0)
+    osc.stop(t0 + dur + 0.02)
+  }
+
+  function noise(dur, vol, delay = 0, bandFreq = 900) {
+    const c = ensure()
+    if (!c) return
+    const t0 = c.currentTime + delay
+    const len = Math.max(1, Math.floor(c.sampleRate * dur))
+    const buf = c.createBuffer(1, len, c.sampleRate)
+    const ch = buf.getChannelData(0)
+    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.45))
+    const src = c.createBufferSource()
+    src.buffer = buf
+    const flt = c.createBiquadFilter()
+    flt.type = 'bandpass'
+    flt.frequency.setValueAtTime(bandFreq, t0)
+    const g = c.createGain()
+    g.gain.setValueAtTime(vol, t0)
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur)
+    src.connect(flt)
+    flt.connect(g)
+    g.connect(c.destination)
+    src.start(t0)
+  }
+
+  return {
+    click() { tone(520, 0.05, 'triangle', 0.05, 0, 340) },
+    // 抛竿入水：破风 + 噗咚水滴
+    cast() {
+      noise(0.14, 0.08, 0, 1400)
+      tone(340, 0.16, 'sine', 0.09, 0.07, 150)
+      tone(587, 0.18, 'triangle', 0.04, 0.12)
+    },
+    // 普通出货：清脆五声玉磬
+    catchNormal() {
+      tone(587.3, 0.24, 'triangle', 0.08, 0)
+      tone(880.0, 0.32, 'sine', 0.09, 0.07)
+    },
+    // 大货咬钩大力收竿：破水轰鸣 + 五声古筝急拨上行！
+    catchBig() {
+      noise(0.42, 0.18, 0, 480)
+      tone(110, 0.38, 'triangle', 0.14, 0, 58)
+      const notes = [392, 440, 523.3, 587.3, 784, 880]
+      notes.forEach((n, idx) => tone(n, 0.34, 'triangle', 0.085, 0.06 + idx * 0.07))
+    },
+    // 剑鸣与破招重斩
+    slash(big) {
+      noise(big ? 0.22 : 0.12, big ? 0.14 : 0.08, 0, big ? 2400 : 1900)
+      tone(big ? 1180 : 840, big ? 0.26 : 0.14, 'sawtooth', big ? 0.065 : 0.04, 0, big ? 380 : 320)
+    },
+    parry() {
+      noise(0.32, 0.18, 0, 2800)
+      tone(1320, 0.36, 'sawtooth', 0.08, 0, 440)
+      tone(220, 0.34, 'triangle', 0.13, 0.02, 82)
+      tone(880, 0.48, 'sine', 0.09, 0.08)
+    },
+    // 顿悟/突破空灵禅钟
+    epiphany() {
+      tone(523.3, 0.9, 'sine', 0.10, 0)
+      tone(784.0, 0.85, 'sine', 0.07, 0.08)
+      tone(1046.5, 0.95, 'triangle', 0.05, 0.18)
+    },
+  }
 })()
 
 // === game_data.js ===
@@ -2436,11 +2458,204 @@ const GameState = (() => {
   return { S, load, save, stats, equipPending, meltPending, tryBreakthrough, tryRefineRod, formatStat }
 })()
 
+// === fish_fx.js ===
+// 沧溟寻仙 · 纯点按实景垂钓与「大货大力收竿」像素爆浪动画层
+const FishFX = (() => {
+  const S = {
+    phase: 'idle', // 'idle' | 'cast' | 'big' | 'pop'
+    t: 0,
+    dur: 0,
+    drops: [],
+    ripples: [],
+  }
+
+  function triggerShake() {
+    const st = document.getElementById('stage')
+    if (!st) return
+    st.classList.remove('shake')
+    void st.offsetWidth
+    st.classList.add('shake')
+  }
+
+  function splash(x, y, count, gold) {
+    for (let i = 0; i < count; i++) {
+      const ang = -Math.PI * (0.15 + Math.random() * 0.70)
+      const spd = (gold ? 85 : 48) + Math.random() * (gold ? 95 : 50)
+      S.drops.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        col: gold && i % 2 === 0 ? '#f6d57a' : '#e6f5fb',
+        size: gold && i % 3 === 0 ? 4 : 2,
+        life: 0.45 + Math.random() * 0.25,
+      })
+    }
+    S.ripples.push({ x, y, r: 4, maxR: gold ? 38 : 22, col: gold ? '#f6d57a' : '#dff2f8', life: 0.55 })
+  }
+
+  function startCast(cv, horizonN) {
+    S.phase = 'cast'
+    S.t = 0
+    S.dur = 0.95
+    const sx = cv.width * (cv.width > cv.height ? 0.54 : 0.74)
+    const sy = cv.height * horizonN + 6
+    splash(sx, sy, 6, false)
+  }
+
+  function startBigPull(cv, horizonN) {
+    S.phase = 'big'
+    S.t = 0
+    S.dur = 1.38
+    const sx = cv.width * (cv.width > cv.height ? 0.54 : 0.74)
+    const sy = cv.height * horizonN + 6
+    splash(sx, sy, 14, true)
+    triggerShake()
+  }
+
+  function startPop(cv, horizonN, isBig) {
+    S.phase = 'pop'
+    S.t = 0
+    S.dur = 0.55
+    const sx = cv.width * (cv.width > cv.height ? 0.54 : 0.74)
+    const sy = cv.height * horizonN + 6
+    splash(sx, sy, isBig ? 16 : 8, isBig)
+  }
+
+  function pxRect(ctx, x, y, w, h, col) {
+    ctx.fillStyle = col
+    ctx.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, Math.round(w / 2) * 2, Math.round(h / 2) * 2)
+  }
+
+  function step(ctx, cv, dt, horizonN) {
+    if (S.phase === 'idle' && S.drops.length === 0 && S.ripples.length === 0) return
+    const isLand = cv.width > cv.height
+    const rodX = cv.width * (isLand ? 0.49 : 0.67)
+    const rodY = cv.height * horizonN - 22
+    const waterX = cv.width * (isLand ? 0.55 : 0.78)
+    const waterY = cv.height * horizonN + 6
+
+    if (S.phase !== 'idle') {
+      S.t += dt
+      if (S.phase === 'big') {
+        const prog = Math.min(1, S.t / S.dur)
+        // 每 0.32s 再炸一波白浪与轻微震感，表现「大力拉扯收竿」
+        if (Math.floor((S.t - dt) / 0.32) < Math.floor(S.t / 0.32)) {
+          splash(waterX, waterY, 9, true)
+          triggerShake()
+        }
+        // 绘制剧烈绷紧抖动的鎏金像素灵丝弧线
+        const jit = Math.sin(S.t * 48) * (4 - prog * 2)
+        const hookY = waterY + (1 - prog) * (cv.height * 0.24)
+        const hookX = waterX + jit
+        for (let i = 0; i <= 16; i++) {
+          const u = i / 16
+          const lx = rodX + (hookX - rodX) * u + Math.sin(u * Math.PI) * (10 + jit * 0.8)
+          const ly = rodY + (hookY - rodY) * u - Math.sin(u * Math.PI) * 14
+          pxRect(ctx, lx, ly, 2, 2, u > 0.7 ? '#f6d57a' : '#fff4d2')
+        }
+        // 鱼钩处璀璨金光闪烁核
+        pxRect(ctx, hookX - 4, hookY - 4, 8, 8, '#f6d57a')
+        pxRect(ctx, hookX - 2, hookY - 2, 4, 4, '#ffffff')
+        // 海面上方醒目像素风提示「大力收竿！」
+        ctx.save()
+        ctx.textAlign = 'center'
+        ctx.font = '600 13px "Songti SC", "STSong", serif'
+        ctx.lineWidth = 3
+        ctx.strokeStyle = 'rgba(6, 12, 22, 0.9)'
+        const ty = Math.round(waterY - 28 + Math.sin(S.t * 20) * 2)
+        ctx.strokeText('大货上钩 · 大力收竿！', Math.round(cv.width * 0.52), ty)
+        ctx.fillStyle = '#f6d57a'
+        ctx.fillText('大货上钩 · 大力收竿！', Math.round(cv.width * 0.52), ty)
+        ctx.restore()
+      } else if (S.phase === 'pop') {
+        // 起竿瞬间一道宝光弧线从水下跃入孤舟怀中
+        const p = Math.min(1, S.t / S.dur)
+        const ox = waterX + (rodX - 18 - waterX) * p
+        const oy = waterY - Math.sin(p * Math.PI) * 56
+        pxRect(ctx, ox - 4, oy - 4, 8, 8, '#f6d57a')
+        pxRect(ctx, ox - 2, oy - 2, 4, 4, '#ffffff')
+      }
+      if (S.t >= S.dur) S.phase = 'idle'
+    }
+
+    // 像素涟漪圈
+    for (let i = S.ripples.length - 1; i >= 0; i--) {
+      const rp = S.ripples[i]
+      rp.life -= dt
+      if (rp.life <= 0) { S.ripples.splice(i, 1); continue }
+      const p = 1 - rp.life / 0.55
+      const rad = rp.r + (rp.maxR - rp.r) * p
+      ctx.save()
+      ctx.globalAlpha = 1 - p
+      pxRect(ctx, rp.x - rad, rp.y, rad * 2, 2, rp.col)
+      pxRect(ctx, rp.x - rad * 0.6, rp.y + 4, rad * 1.2, 2, rp.col)
+      ctx.restore()
+    }
+
+    // 飞溅像素水珠
+    for (let i = S.drops.length - 1; i >= 0; i--) {
+      const d = S.drops[i]
+      d.life -= dt
+      if (d.life <= 0) { S.drops.splice(i, 1); continue }
+      d.x += d.vx * dt
+      d.y += d.vy * dt
+      d.vy += 260 * dt
+      pxRect(ctx, d.x, d.y, d.size, d.size, d.col)
+    }
+  }
+
+  return { startCast, startBigPull, startPop, step, isBusy: () => S.phase === 'big' }
+})()
+
 // === combat_fx.js ===
-// 沧溟寻仙 · 海上实景 10 秒极爽剑意斩妖除盗（远海雾影 + 弧形像素剑芒 + 锐利描边跳字）
+// 沧溟寻仙 · 海上实景 10 秒像素点阵斩妖除盗（精雕点阵敌船/妖蛟 + 御剑连招 + 破招震屏 + 灵气吸收）
 const CombatFX = (() => {
   const cv = document.getElementById('fxCanvas')
   const ctx = cv.getContext('2d')
+
+  // 26×16 精雕东海海寇黑帆战船像素点阵（1=深黑木, 2=褐木高光, 3=赤红战帆, 4=暗红帆影, 5=破浪白沫, 6=金饰）
+  const PIRATE_SPRITE = [
+    '............333...........',
+    '............34............',
+    '...........11.............',
+    '........333114............',
+    '.......33331144...........',
+    '......3334411444..........',
+    '.....33344411444..........',
+    '.....33444411444..6.......',
+    '......4444411....11.......',
+    '..6........11...121.......',
+    '.1211111111111111211..1...',
+    '..1222222222222222211121..',
+    '...11112211111221111111...',
+    '....111111111111111111....',
+    '..55..55555555555555..55..',
+    '555555..5555555555..555555',
+  ]
+
+  // 26×16 精雕深海鱼妖/玄溟妖蛟像素点阵（1=深玄青鳞, 2=碧蓝脊光, 3=炽金妖瞳/角, 4=深海影, 5=浪沫）
+  const DEMON_SPRITE = [
+    '..............3...........',
+    '.............232..........',
+    '......3.....2112..........',
+    '.....221...211122.....2...',
+    '....21111221111112...212..',
+    '...1135111122111112.2112..',
+    '..1111111111112211121112..',
+    '.1115511114411112211112...',
+    '..14411144441111111111....',
+    '...4444441111144111112....',
+    '....11111111444411122.....',
+    '...11221111111111122......',
+    '..551111444411111155......',
+    '.55551111111111155555.....',
+    '55..55555555555555..555...',
+    '..555..55555555..5555.....',
+  ]
+
+  const PAL_PIRATE = { '1': '#1a1e28', '2': '#5b402c', '3': '#a82c26', '4': '#681a18', '5': '#d6ebf2', '6': '#d4ad42' }
+  const PAL_DEMON  = { '1': '#123647', '2': '#2b7082', '3': '#f6d57a', '4': '#0a1f2b', '5': '#dcf3f8' }
+
   const C = {
     active: false,
     enemy: null,
@@ -2448,9 +2663,12 @@ const CombatFX = (() => {
     playerMaxHp: 100,
     atkTimer: 0,
     parryWindow: 0,
-    parryCooldown: 2.3,
+    parryCooldown: 2.1,
+    enterT: 0,
+    knockX: 0,
     slashes: [],
     sparks: [],
+    orbs: [],
     floats: [],
     hitFlash: 0,
     t: 0,
@@ -2465,6 +2683,14 @@ const CombatFX = (() => {
       cv.width = w
       cv.height = h
     }
+  }
+
+  function triggerShake() {
+    const st = document.getElementById('stage')
+    if (!st) return
+    st.classList.remove('shake')
+    void st.offsetWidth
+    st.classList.add('shake')
   }
 
   function syncHud() {
@@ -2488,21 +2714,57 @@ const CombatFX = (() => {
     C.floats.push({ text, x, y, color, big: !!big, life: 0.95 })
   }
 
-  function addSlash(fromPlayer, big) {
-    C.slashes.push({ fromPlayer, big, life: big ? 0.44 : 0.28, max: big ? 0.44 : 0.28 })
+  function addSlash(fromPlayer, big, giant) {
+    C.slashes.push({ fromPlayer, big, giant: !!giant, life: giant ? 0.52 : (big ? 0.40 : 0.28), max: giant ? 0.52 : (big ? 0.40 : 0.28) })
   }
 
   function burstSparks(x, y, col, count) {
     for (let i = 0; i < count; i++) {
       const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5
-      const spd = 28 + Math.random() * 68
-      C.sparks.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 14, col, life: 0.36 + Math.random() * 0.16 })
+      const spd = 34 + Math.random() * 82
+      C.sparks.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 22, col, life: 0.38 + Math.random() * 0.22 })
+    }
+  }
+
+  function spawnVictoryOrbs(x, y) {
+    for (let i = 0; i < 14; i++) {
+      C.orbs.push({
+        x: x + (Math.random() - 0.5) * 34,
+        y: y + (Math.random() - 0.5) * 24,
+        vx: (Math.random() - 0.5) * 60,
+        vy: -30 - Math.random() * 50,
+        life: 0.85 + Math.random() * 0.3,
+      })
     }
   }
 
   function pxRect(x, y, w, h, col) {
     ctx.fillStyle = col
     ctx.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, Math.round(w / 2) * 2, Math.round(h / 2) * 2)
+  }
+
+  function drawSprite(grid, pal, cx, bottomY, scale, flash) {
+    const h = grid.length
+    const w = grid[0].length
+    const x0 = Math.round(cx - (w * scale) / 2)
+    const y0 = Math.round(bottomY - h * scale)
+    for (let r = 0; r < h; r++) {
+      const row = grid[r]
+      for (let c = 0; c < w; c++) {
+        const ch = row[c]
+        if (ch === '.') continue
+        ctx.fillStyle = flash ? (ch === '5' ? '#ffffff' : '#f6ecd6') : pal[ch]
+        ctx.fillRect(x0 + c * scale, y0 + r * scale, scale, scale)
+      }
+    }
+  }
+
+  function enemyAnchor(horizonN) {
+    const isLand = cv.width > cv.height
+    return {
+      x: Math.round(cv.width * (isLand ? 0.80 : 0.79)),
+      y: Math.round(cv.height * (isLand ? (horizonN + 0.05) : (horizonN + 0.115))),
+    }
   }
 
   function start(kind, onEnd) {
@@ -2513,24 +2775,29 @@ const CombatFX = (() => {
     C.enemy = GameData.pickEnemy(GameState.S.realm, kind)
     C.playerMaxHp = st.hp
     C.playerHp = st.hp
-    C.atkTimer = 0.42
+    C.atkTimer = 0.55
     C.parryWindow = 0
-    C.parryCooldown = 1.9
+    C.parryCooldown = 1.8
+    C.enterT = 0.5
+    C.knockX = 0
     C.slashes = []
     C.sparks = []
     C.floats = []
     C.hitFlash = 0
     C.t = 0
     C.onEnd = onEnd
+    SoundFX.slash(false)
     syncHud()
   }
 
-  function finishCheck() {
+  function finishCheck(ep) {
     if (!C.active) return
     if (C.enemy.hp <= 0) {
       const reward = C.enemy
+      if (ep) spawnVictoryOrbs(ep.x, ep.y - 16)
       C.active = false
       syncHud()
+      SoundFX.epiphany()
       if (C.onEnd) C.onEnd(true, reward)
     } else if (C.playerHp <= 0) {
       C.active = false
@@ -2541,78 +2808,63 @@ const CombatFX = (() => {
     }
   }
 
-  function enemyAnchor(horizonN) {
-    // 横屏落于右前方海平线；竖屏落于右下方近海波涛中，绝不悬空、绝不与船首灯笼重叠
-    const isLand = cv.width > cv.height
-    return {
-      x: Math.round(cv.width * (isLand ? 0.80 : 0.82)),
-      y: Math.round(cv.height * (isLand ? (horizonN + 0.02) : (horizonN + 0.095))),
-    }
-  }
-
   function triggerParry() {
     if (!C.active || C.parryWindow <= 0 || !C.enemy) return
     const st = GameState.stats()
-    const dmg = Math.round(st.atk * 2.5)
+    const dmg = Math.round(st.atk * 2.6)
     C.enemy.hp -= dmg
     C.parryWindow = 0
-    C.parryCooldown = 3.0
-    C.hitFlash = 0.24
+    C.parryCooldown = 2.9
+    C.hitFlash = 0.28
+    C.knockX = 10
     const ep = enemyAnchor(0.7)
-    addSlash(true, true)
-    burstSparks(ep.x, ep.y - 16, '#f6d57a', 10)
-    addFloat(`破招一剑 -${dmg}`, ep.x - 16, ep.y - 42, '#f6d57a', true)
-    finishCheck()
-  }
-
-  // 远海细像素剪影（融入海雾色，不盖主角船）
-  function drawDistantEnemy(ex, ey) {
-    const bob = Math.round(Math.sin(C.t * 2.6) * 2)
-    const y = ey + bob
-    ctx.save()
-    ctx.globalAlpha = C.hitFlash > 0 ? 0.92 : 0.72
-    const body = C.hitFlash > 0 ? '#f6ecd6' : (C.enemy.kind === 'pirate' ? '#1c2838' : '#11303f')
-    const accent = C.hitFlash > 0 ? '#ffffff' : (C.enemy.kind === 'pirate' ? '#9e332b' : '#d6a448')
-    if (C.enemy.kind === 'pirate') {
-      // 远景尖翘黑舟剪影（阶梯弧形船身 + 斜帆 + 细桅）
-      pxRect(ex - 20, y - 4, 40, 4, body)
-      pxRect(ex - 24, y - 6, 8, 2, body)
-      pxRect(ex + 16, y - 8, 8, 4, body)
-      pxRect(ex - 2, y - 28, 2, 24, body)
-      pxRect(ex - 14, y - 24, 12, 14, accent)
-      pxRect(ex - 12, y - 26, 8, 2, accent)
-      pxRect(ex + 2, y - 20, 8, 10, '#2a384a')
-      pxRect(ex - 26, y, 52, 2, 'rgba(242,232,213,0.32)')
-    } else {
-      // 远景破浪鱼妖：曲背脊鳍 + 灵眼微光 + 激浪白沫
-      pxRect(ex - 16, y - 10, 30, 10, body)
-      pxRect(ex - 10, y - 16, 18, 6, body)
-      pxRect(ex - 4, y - 22, 6, 6, body)
-      pxRect(ex + 12, y - 18, 6, 14, body)
-      pxRect(ex - 10, y - 12, 4, 2, accent)
-      pxRect(ex - 24, y, 48, 2, 'rgba(220,240,245,0.42)')
-    }
-    ctx.restore()
+    addSlash(true, true, true)
+    burstSparks(ep.x, ep.y - 18, '#f6d57a', 14)
+    addFloat(`破招一剑 -${dmg}`, ep.x - 16, ep.y - 48, '#f6d57a', true)
+    SoundFX.parry()
+    triggerShake()
+    finishCheck(ep)
   }
 
   function step(dt, horizonN) {
     ctx.clearRect(0, 0, cv.width, cv.height)
-    if (!C.active || !C.enemy) return
-    C.t += dt
-    const st = GameState.stats()
-    const ep = enemyAnchor(horizonN)
+    FishFX.step(ctx, cv, dt, horizonN)
+
     const px = Math.round(cv.width * (cv.width > cv.height ? 0.44 : 0.56))
     const py = Math.round(cv.height * horizonN) - 18
 
-    C.atkTimer -= dt
+    // 斩杀后的灵气光珠飞回孤舟吸收（战斗结束后仍继续完成动画！）
+    for (let i = C.orbs.length - 1; i >= 0; i--) {
+      const o = C.orbs[i]
+      o.life -= dt
+      if (o.life <= 0) { C.orbs.splice(i, 1); continue }
+      o.vx += (px - o.x) * 7.5 * dt
+      o.vy += (py - o.y) * 7.5 * dt
+      o.x += o.vx * dt
+      o.y += o.vy * dt
+      pxRect(o.x - 2, o.y - 2, 4, 4, '#f6d57a')
+      pxRect(o.x, o.y, 2, 2, '#ffffff')
+    }
+
+    if (!C.active || !C.enemy) return
+    C.t += dt
+    C.enterT = Math.max(0, C.enterT - dt)
+    C.knockX *= Math.exp(-dt * 12)
     C.hitFlash = Math.max(0, C.hitFlash - dt)
+
+    const st = GameState.stats()
+    const ep = enemyAnchor(horizonN)
+    const ex = ep.x + Math.round(C.enterT * 96 + C.knockX)
+    const ey = ep.y + Math.round(Math.sin(C.t * 3.1) * 2)
+
+    C.atkTimer -= dt
     if (C.parryWindow > 0) {
       C.parryWindow = Math.max(0, C.parryWindow - dt)
       if (C.parryWindow === 0) syncHud()
     } else {
       C.parryCooldown -= dt
       if (C.parryCooldown <= 0) {
-        C.parryWindow = 1.9
+        C.parryWindow = 2.0
         syncHud()
       }
     }
@@ -2622,69 +2874,77 @@ const CombatFX = (() => {
       const isCrit = Math.random() * 100 < st.crit
       const dmg = Math.round(st.atk * (isCrit ? 1.75 : 1.0) * (0.9 + Math.random() * 0.2))
       C.enemy.hp -= dmg
-      C.hitFlash = 0.16
-      addSlash(true, isCrit)
-      burstSparks(ep.x, ep.y - 14, isCrit ? '#f6d57a' : '#d8f0ff', isCrit ? 8 : 5)
-      addFloat(isCrit ? `剑芒暴击 -${dmg}` : `-${dmg}`, ep.x - 10, ep.y - 34, isCrit ? '#f6d57a' : '#f2e8d5', isCrit)
+      C.hitFlash = 0.18
+      C.knockX = isCrit ? 7 : 4
+      addSlash(true, isCrit, false)
+      burstSparks(ex, ey - 16, isCrit ? '#f6d57a' : '#d8f0ff', isCrit ? 10 : 6)
+      SoundFX.slash(isCrit)
+      if (isCrit) triggerShake()
+      addFloat(isCrit ? `剑芒暴击 -${dmg}` : `-${dmg}`, ex - 8, ey - 38, isCrit ? '#f6d57a' : '#f2e8d5', isCrit)
 
       if (C.enemy.hp > 0) {
         if (Math.random() * 100 < st.dodge) {
-          addFloat('轻功卸力', px - 16, py - 24, '#78d6a8', false)
+          addFloat('轻功卸力', px - 14, py - 24, '#78d6a8', false)
         } else {
           const eDmg = Math.max(4, Math.round(C.enemy.atk * (0.85 + Math.random() * 0.3)))
           C.playerHp -= eDmg
-          addSlash(false, false)
+          addSlash(false, false, false)
           addFloat(`-${eDmg}`, px - 14, py - 18, '#f07167', false)
           if (Math.random() * 100 < st.counter) {
             const cDmg = Math.round(st.atk * 0.8)
             C.enemy.hp -= cDmg
-            addSlash(true, false)
-            addFloat(`龟息反击 -${cDmg}`, ep.x - 12, ep.y - 52, '#80c8ff', false)
+            addSlash(true, false, false)
+            addFloat(`龟息反击 -${cDmg}`, ex - 10, ey - 54, '#80c8ff', false)
           }
         }
       }
-      finishCheck()
+      finishCheck({ x: ex, y: ey })
       if (!C.active) return
     }
 
-    drawDistantEnemy(ep.x, ep.y)
+    // 精雕 26×16 像素点阵敌船 / 深海妖蛟（自然坐进海浪，带受击白闪与后仰）
+    const sprite = C.enemy.kind === 'pirate' ? PIRATE_SPRITE : DEMON_SPRITE
+    const pal = C.enemy.kind === 'pirate' ? PAL_PIRATE : PAL_DEMON
+    drawSprite(sprite, pal, ex, ey, 2, C.hitFlash > 0)
 
-    // 东方像素弯月剑气 + 十字斩痕
+    // 多层渐变像素弯月剑气 + 交叉斜斩光痕
     for (let i = C.slashes.length - 1; i >= 0; i--) {
       const s = C.slashes[i]
       s.life -= dt
       if (s.life <= 0) { C.slashes.splice(i, 1); continue }
       const p = 1 - s.life / s.max
-      const x0 = s.fromPlayer ? px + 6 : ep.x - 8
-      const x1 = s.fromPlayer ? ep.x - 4 : px - 8
+      const x0 = s.fromPlayer ? px + 8 : ex - 12
+      const x1 = s.fromPlayer ? ex - 4 : px - 8
       const sx = x0 + (x1 - x0) * p
-      const sy = (s.fromPlayer ? py : ep.y - 10) - Math.sin(p * Math.PI) * 30
-      const mainCol = s.big ? '#f6d57a' : (s.fromPlayer ? '#e8f6ff' : '#e05347')
-      const glowCol = s.big ? 'rgba(246,213,122,0.45)' : (s.fromPlayer ? 'rgba(128,200,255,0.4)' : 'rgba(224,83,71,0.4)')
+      const sy = (s.fromPlayer ? py : ey - 14) + (s.fromPlayer ? (ey - 14 - py) * p : (py - (ey - 14)) * p) - Math.sin(p * Math.PI) * (s.giant ? 44 : 26)
+      const mainCol = s.giant || s.big ? '#f6d57a' : (s.fromPlayer ? '#eaf7ff' : '#e4584b')
+      const glowCol = s.giant || s.big ? 'rgba(246,213,122,0.5)' : (s.fromPlayer ? 'rgba(128,200,255,0.45)' : 'rgba(228,88,75,0.45)')
       const dir = s.fromPlayer ? 1 : -1
-      // 弯月像素剑弧（5 段阶梯，绝非僵硬直棒）
-      pxRect(sx - 6 * dir, sy - 6, 4, 2, glowCol)
-      pxRect(sx - 2 * dir, sy - 4, 6, 2, mainCol)
-      pxRect(sx + 2 * dir, sy - 2, 6, 4, mainCol)
-      pxRect(sx - 2 * dir, sy + 2, 6, 2, mainCol)
-      pxRect(sx - 6 * dir, sy + 4, 4, 2, glowCol)
-      if (p > 0.72) {
-        // 命中瞬间十字剑光斩痕
-        const cx = s.fromPlayer ? ep.x : px
-        const cy = s.fromPlayer ? ep.y - 14 : py
-        pxRect(cx - 12, cy - 1, 24, 2, mainCol)
-        pxRect(cx - 1, cy - 10, 2, 20, mainCol)
+      const sz = s.giant ? 2 : 1
+      pxRect(sx - 8 * dir * sz, sy - 8 * sz, 6 * sz, 2 * sz, glowCol)
+      pxRect(sx - 2 * dir * sz, sy - 6 * sz, 8 * sz, 2 * sz, mainCol)
+      pxRect(sx + 2 * dir * sz, sy - 4 * sz, 8 * sz, 8 * sz, mainCol)
+      pxRect(sx - 2 * dir * sz, sy + 4 * sz, 8 * sz, 2 * sz, mainCol)
+      pxRect(sx - 8 * dir * sz, sy + 6 * sz, 6 * sz, 2 * sz, glowCol)
+      if (p > 0.68) {
+        const cx = s.fromPlayer ? ex : px
+        const cy = s.fromPlayer ? ey - 16 : py
+        const span = s.giant ? 16 : 9
+        for (let k = -span; k <= span; k += 2) {
+          pxRect(cx + k, cy + k * 0.7, 2, 2, mainCol)
+          if (s.big || s.giant) pxRect(cx + k, cy - k * 0.7, 2, 2, '#ffffff')
+        }
       }
     }
 
-    // 受击星芒粒子
+    // 火星与水花粒子
     for (let i = C.sparks.length - 1; i >= 0; i--) {
       const k = C.sparks[i]
       k.life -= dt
       if (k.life <= 0) { C.sparks.splice(i, 1); continue }
       k.x += k.vx * dt
       k.y += k.vy * dt
-      k.vy += 90 * dt
+      k.vy += 120 * dt
       pxRect(k.x, k.y, 2, 2, k.col)
     }
 
@@ -2698,9 +2958,9 @@ const CombatFX = (() => {
       if (f.life <= 0) { C.floats.splice(i, 1); continue }
       ctx.save()
       ctx.globalAlpha = Math.min(1, f.life * 2.2)
-      ctx.font = `${f.big ? '600 15px' : '600 13px'} "Songti SC", "STSong", Georgia, serif`
+      ctx.font = `${f.big ? '600 15px' : '600 12.5px'} "Songti SC", "STSong", Georgia, serif`
       ctx.lineWidth = 3
-      ctx.strokeStyle = 'rgba(7, 14, 24, 0.88)'
+      ctx.strokeStyle = 'rgba(7, 14, 24, 0.90)'
       ctx.strokeText(f.text, Math.round(f.x), Math.round(f.y))
       ctx.fillStyle = f.color
       ctx.fillText(f.text, Math.round(f.x), Math.round(f.y))
@@ -2708,25 +2968,23 @@ const CombatFX = (() => {
     }
   }
 
-  return { start, triggerParry, step, resize, isActive: () => C.active }
+  return { start, triggerParry, step, resize, canvas: () => cv, isActive: () => C.active }
 })()
 
 // === game_play.js ===
-// 沧溟寻仙 · 双模式玩法主控（水上修炼顿悟 + 水下 2秒引灵盲盒 / 5秒大货张力 + 6槽人舟卷轴）
+// 沧溟寻仙 · 双模式玩法主控（水上修炼顿悟 + 纯点按水下引灵/大货大力收竿 + 6槽人舟卷轴）
 const GamePlay = (() => {
   const $ = (id) => document.getElementById(id)
   const P = {
     mode: 'cult', // 'cult' 海面修炼 | 'fish' 海底引灵
     activePanel: null, // null | 'sky' | 'pose' | 'gear'
     castTimer: 0,
+    bigPullTimer: 0,
+    lastHorizonN: 0.4,
     autoTimer: 0,
     qiAccum: 0,
     epiphanyTimer: 9.0,
     epiphanyShown: false,
-    tensionActive: false,
-    tensionVal: 0.5,
-    tensionProg: 0,
-    holding: false,
     toastTimer: 0,
     hooks: null,
   }
@@ -2756,11 +3014,9 @@ const GamePlay = (() => {
     $('btnAutoFish').classList.toggle('active', s.autoFish)
 
     if (P.mode === 'fish') {
-      $('ctaMainText').textContent = P.tensionActive ? '按住收线' : (P.castTimer > 0 ? '引灵中…' : '起竿引灵')
-      $('ctaSubText').textContent = `耗灵饵 1 · 灵竿 ${s.rodLv} 阶`
+      $('ctaMainText').textContent = P.bigPullTimer > 0 ? '大力收竿' : (P.castTimer > 0 ? '引灵中…' : '起竿引灵')
     } else {
       $('ctaMainText').textContent = '引灵垂钓'
-      $('ctaSubText').textContent = '潜海捞珍'
     }
   }
 
@@ -2798,8 +3054,8 @@ const GamePlay = (() => {
     $('lootName').style.color = tier.color
     $('lootStat').textContent = GameState.formatStat(item)
     $('lootDiff').textContent = diff > 0 ? `较当前 战力 +${diff}` : (diff < 0 ? `较当前 战力 ${diff}` : '与当前战力相当')
-    $('lootDiff').style.color = diff > 0 ? '#78d6a8' : 'rgba(242,232,213,0.62)'
-    $('btnMelt').textContent = `化灵 (+${item.qiVal}修)`
+    $('lootDiff').style.color = diff > 0 ? '#78d6a8' : 'rgba(240,230,210,0.62)'
+    $('btnMelt').textContent = `化灵(+${item.qiVal}修)`
     $('lootCard').classList.remove('hidden')
   }
 
@@ -2827,18 +3083,17 @@ const GamePlay = (() => {
       if (P.hooks) P.hooks.setPose(3)
       openPanel(null)
     } else {
-      P.tensionActive = false
-      $('tensionBox').classList.add('hidden')
+      P.castTimer = 0
+      P.bigPullTimer = 0
       hideLoot()
-      if (P.hooks) P.hooks.setPose(1) // 海面常态默认盘坐吐纳修炼
+      if (P.hooks) P.hooks.setPose(1)
     }
     syncTopHud()
   }
 
   function startCast() {
-    if (CombatFX.isActive() || P.tensionActive || P.castTimer > 0) return
+    if (CombatFX.isActive() || P.bigPullTimer > 0 || P.castTimer > 0) return
     if (GameState.S.pendingLoot) {
-      // 自动把未处理旧签化灵，实现极速连点不卡手
       GameState.meltPending()
       hideLoot()
     }
@@ -2850,29 +3105,15 @@ const GamePlay = (() => {
     }
     GameState.S.bait -= 1
     GameState.S.totalCatches += 1
-    P.castTimer = 1.15 // 1.15 秒疾速起竿节奏，极爽连钓！
+    P.castTimer = 0.92 // 纯点按 0.92 秒疾速入水起竿
+    SoundFX.cast()
+    FishFX.startCast(CombatFX.canvas(), P.lastHorizonN)
     syncTopHud()
   }
 
-  function resolveCast() {
-    const roll = Math.random()
-    if (roll < 0.06 && GameState.S.totalCatches >= 3) {
-      toast('深海异动！鱼妖循灵丝来袭')
-      setMode('cult')
-      if (P.hooks) P.hooks.setPose(0)
-      CombatFX.start('demon', onCombatEnd)
-      return
-    }
-    if (roll < 0.16 && GameState.S.totalCatches >= 2 && !GameState.S.autoFish) {
-      // 偶发 5 秒大货拉扯张力博弈
-      P.tensionActive = true
-      P.tensionVal = 0.5
-      P.tensionProg = 0.12
-      $('tensionBox').classList.remove('hidden')
-      syncTopHud()
-      return
-    }
-    const item = GameData.rollLoot(GameState.S.realm, GameState.S.rodLv, false)
+  function deliverLoot(forceHigh) {
+    FishFX.startPop(CombatFX.canvas(), P.lastHorizonN, forceHigh)
+    const item = GameData.rollLoot(GameState.S.realm, GameState.S.rodLv, forceHigh)
     if (GameState.S.autoFish) {
       const cur = GameState.S.gear[item.slot]
       if (item.power <= cur.power) {
@@ -2885,8 +3126,29 @@ const GamePlay = (() => {
       GameState.S.autoFish = false
       toast(`托管钓得极品：${item.name}！`)
     }
+    if (!forceHigh) SoundFX.catchNormal()
     showLoot(item)
     syncTopHud()
+  }
+
+  function resolveCast() {
+    const roll = Math.random()
+    if (roll < 0.06 && GameState.S.totalCatches >= 3) {
+      toast('深海异动！鱼妖循灵丝来袭')
+      setMode('cult')
+      if (P.hooks) P.hooks.setPose(0)
+      CombatFX.start('demon', onCombatEnd)
+      return
+    }
+    if (roll < 0.24 && GameState.S.totalCatches >= 2) {
+      // 纯观赏「大货大力收竿」演出 + 古筝惊涛音效，无需复杂按键交互！
+      P.bigPullTimer = 1.38
+      SoundFX.catchBig()
+      FishFX.startBigPull(CombatFX.canvas(), P.lastHorizonN)
+      syncTopHud()
+      return
+    }
+    deliverLoot(false)
   }
 
   function onCombatEnd(win, enemy) {
@@ -2913,6 +3175,7 @@ const GamePlay = (() => {
     GameState.S.qi += bonus
     GameState.S.bait = Math.min(GameState.S.maxBait, GameState.S.bait + 3)
     GameState.save()
+    SoundFX.epiphany()
     setVertPoem(poem)
     toast(`${poem}（修为 +${bonus}）`, 3.0)
     syncTopHud()
@@ -2923,15 +3186,12 @@ const GamePlay = (() => {
     GameState.load()
     if (GameState.S.offlineNote) toast(GameState.S.offlineNote, 3.6)
 
-    $('btnMainAction').addEventListener('pointerdown', () => {
-      if (P.tensionActive) { P.holding = true; return }
+    $('btnMainAction').onclick = () => {
       if (P.mode !== 'fish') { setMode('fish'); startCast() }
       else startCast()
-    })
-    window.addEventListener('pointerup', () => { P.holding = false })
-    window.addEventListener('pointercancel', () => { P.holding = false })
-
+    }
     $('btnEquip').onclick = () => {
+      SoundFX.click()
       const res = GameState.equipPending()
       hideLoot()
       if (res) toast(`已佩 ${res.equipped.name}（旧物化灵 +${res.bonusQi}）`, 1.8)
@@ -2939,12 +3199,14 @@ const GamePlay = (() => {
       if (P.activePanel === 'gear') renderGearDrawer()
     }
     $('btnMelt').onclick = () => {
+      SoundFX.click()
       const it = GameState.meltPending()
       hideLoot()
       if (it) toast(`化灵成功：修为 +${it.qiVal} · 灵石 +${it.stoneVal}`, 1.6)
       syncTopHud()
     }
     $('btnAutoFish').onclick = () => {
+      SoundFX.click()
       GameState.S.autoFish = !GameState.S.autoFish
       if (GameState.S.autoFish && P.mode !== 'fish') setMode('fish')
       toast(GameState.S.autoFish ? '已启《龟息功》托管引灵' : '已停托管引灵', 1.6)
@@ -2952,15 +3214,17 @@ const GamePlay = (() => {
     }
     $('btnBattle').onclick = () => {
       if (P.mode === 'fish') setMode('cult')
-      if (P.hooks) P.hooks.setPose(0) // 立姿拔剑迎战
+      if (P.hooks) P.hooks.setPose(0)
       openPanel(null)
       CombatFX.start(null, onCombatEnd)
     }
     $('parryBtn').onclick = () => CombatFX.triggerParry()
     $('epiphanyOrb').onclick = claimEpiphany
-    $('btnCloseGear').onclick = () => openPanel(null)
+    $('btnCloseGear').onclick = () => { SoundFX.click(); openPanel(null) }
     $('btnBreak').onclick = () => {
       const r = GameState.tryBreakthrough()
+      if (r.ok) SoundFX.epiphany()
+      else SoundFX.click()
       toast(r.ok ? `天雷淬体！破境踏入【${r.realm.name}】` : r.msg, 2.8)
       if (r.ok && P.hooks) P.hooks.triggerBolt()
       syncTopHud()
@@ -2968,6 +3232,7 @@ const GamePlay = (() => {
     }
     $('btnRefine').onclick = () => {
       const r = GameState.tryRefineRod()
+      SoundFX.click()
       toast(r.ok ? `灵竿升至 ${r.rodLv} 阶，高品爆率提升` : r.msg, 2.2)
       syncTopHud()
       renderGearDrawer()
@@ -2975,6 +3240,7 @@ const GamePlay = (() => {
 
     document.querySelectorAll('.nav-tab').forEach((btn) => {
       btn.onclick = () => {
+        SoundFX.click()
         const tab = btn.dataset.tab
         if (tab === 'cult') { setMode('cult'); openPanel('pose') }
         else if (tab === 'fish') { setMode('fish') }
@@ -2986,12 +3252,12 @@ const GamePlay = (() => {
   }
 
   function tick(dt, horizonN) {
+    P.lastHorizonN = horizonN
     CombatFX.step(dt, horizonN)
     if (P.toastTimer > 0) {
       P.toastTimer -= dt
       if (P.toastTimer <= 0) $('toastMsg').classList.add('hidden')
     }
-    // 水上修炼态：自然吐纳增进修为 + 偶现日出/星夜顿悟光印
     if (P.mode === 'cult' && !CombatFX.isActive()) {
       P.qiAccum += dt * (2.2 + GameState.S.realm * 2.5)
       if (P.qiAccum >= 1) {
@@ -3012,7 +3278,6 @@ const GamePlay = (() => {
         }
       }
     }
-    // 水下 1.15 秒疾速起竿计时
     if (P.castTimer > 0) {
       P.castTimer -= dt
       if (P.castTimer <= 0) {
@@ -3020,32 +3285,16 @@ const GamePlay = (() => {
         resolveCast()
       }
     }
-    // 托管自动连钓
-    if (GameState.S.autoFish && P.mode === 'fish' && !P.castTimer && !P.tensionActive && !CombatFX.isActive() && !GameState.S.pendingLoot) {
+    if (P.bigPullTimer > 0) {
+      P.bigPullTimer -= dt
+      if (P.bigPullTimer <= 0) {
+        P.bigPullTimer = 0
+        deliverLoot(true)
+      }
+    }
+    if (GameState.S.autoFish && P.mode === 'fish' && !P.castTimer && !P.bigPullTimer && !CombatFX.isActive() && !GameState.S.pendingLoot) {
       P.autoTimer += dt
       if (P.autoTimer >= 0.45) { P.autoTimer = 0; startCast() }
-    }
-    // 5 秒大货拉扯张力博弈
-    if (P.tensionActive) {
-      const drift = (Math.sin(performance.now() * 0.005) * 0.28 - 0.34) * dt
-      P.tensionVal = Math.max(0.02, Math.min(0.98, P.tensionVal + (P.holding ? 0.62 * dt : 0) + drift))
-      const inSafe = P.tensionVal >= 0.28 && P.tensionVal <= 0.72
-      P.tensionProg += (inSafe ? 0.26 : -0.10) * dt
-      $('tensionNeedle').style.left = `${P.tensionVal * 100}%`
-      $('pullFill').style.width = `${Math.max(0, Math.min(100, P.tensionProg * 100))}%`
-      if (P.tensionProg >= 1) {
-        P.tensionActive = false
-        $('tensionBox').classList.add('hidden')
-        const loot = GameData.rollLoot(GameState.S.realm, GameState.S.rodLv, true)
-        toast('大货出水！得高阶异珍', 2.0)
-        showLoot(loot)
-        syncTopHud()
-      } else if (P.tensionProg <= 0) {
-        P.tensionActive = false
-        $('tensionBox').classList.add('hidden')
-        toast('鱼线松脱，大货潜回深渊', 1.8)
-        syncTopHud()
-      }
     }
   }
 

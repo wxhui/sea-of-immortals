@@ -27,8 +27,10 @@ def build() -> None:
 
     js_order = [
         "themes.js",
+        "sound_fx.js",
         "game_data.js",
         "game_state.js",
+        "fish_fx.js",
         "combat_fx.js",
         "game_play.js",
         "pixelpass.js",

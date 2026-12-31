@@ -14,41 +14,39 @@
     <div class="letterbox top" aria-hidden="true"></div>
     <div class="letterbox bottom" aria-hidden="true"></div>
 
-    <!-- 顶部极简修行名帖（靛蓝暗金细线 + 朱砂境界印） -->
+    <!-- 顶部无厚墙轻盈像素状态条 -->
     <header id="masthead">
-      <div class="cult-plate">
-        <div class="realm-seal" id="realmSeal">武</div>
-        <div class="cult-meta">
-          <div class="cult-row">
+      <div class="cult-strip">
+        <span class="px-seal" id="realmSeal">武</span>
+        <div class="cult-info">
+          <div class="cult-line">
             <span id="realmName">武道绝巅</span>
             <span class="cult-pow" id="powerText">战 120</span>
           </div>
-          <div class="qi-bar"><i id="qiFill"></i></div>
-          <div class="res-row">
-            <span>灵饵 <b id="baitNum">48</b></span>
-            <span>灵石 <b id="stoneNum">0</b></span>
+          <div class="px-bar"><i id="qiFill"></i></div>
+          <div class="res-line">
+            <span>饵 <b id="baitNum">48</b></span>
+            <span>石 <b id="stoneNum">0</b></span>
             <span id="distReadout">0.0 里</span>
           </div>
         </div>
       </div>
       <div class="top-tools">
-        <button type="button" class="mini-seal" id="btnOrient" title="横竖屏">横</button>
-        <button type="button" class="mini-seal" id="btnHide" title="净屏">净</button>
+        <button type="button" class="px-mini" id="btnOrient" title="横竖屏">横</button>
+        <button type="button" class="px-mini" id="btnHide" title="净屏">净</button>
       </div>
     </header>
 
-    <!-- 右侧东方竖排宣纸书法短题（不遮主体，顿悟时切换悟道短句） -->
+    <!-- 右侧东方竖排短题 -->
     <aside id="vertScroll" aria-hidden="true">
-      <span class="vert-stamp" id="seaStamp">沧溟</span>
+      <span class="vert-stamp" id="seaStamp">日出</span>
       <span class="vert-text" id="vertPoem">一叶扁舟独问道</span>
     </aside>
 
-    <!-- 海面顿悟光印（非垂钓态偶现，点按吸纳暴涨修为） -->
-    <button type="button" id="epiphanyOrb" class="epiphany-orb hidden" aria-label="顿悟">
-      <span class="orb-core">悟</span>
-    </button>
+    <!-- 海面顿悟像素光印 -->
+    <button type="button" id="epiphanyOrb" class="epiphany-orb hidden" aria-label="顿悟">悟</button>
 
-    <!-- 实景 10 秒战斗血条与破招提示 -->
+    <!-- 实景战斗极简像素血条与破招印 -->
     <section id="combatHud" class="combat-hud hidden" aria-live="polite">
       <div class="hp-col">
         <span class="hp-name">孤舟剑客</span>
@@ -62,37 +60,27 @@
     </section>
     <button type="button" id="parryBtn" class="parry-btn hidden">破招一剑</button>
 
-    <!-- 5 秒大货拉扯水墨张力条 -->
-    <section id="tensionBox" class="tension-box hidden">
-      <div class="tension-label" id="tensionLabel">深渊大货 · 按住收线</div>
-      <div class="tension-track">
-        <div class="tension-safe"></div>
-        <i id="tensionNeedle"></i>
-      </div>
-      <div class="pull-prog"><i id="pullFill"></i></div>
-    </section>
-
-    <!-- 2 秒极速引灵出货水墨签 -->
-    <section id="lootCard" class="loot-card hidden" aria-live="polite">
+    <!-- 极速出货轻盈像素水墨签 -->
+    <section id="lootCard" class="px-panel loot-card hidden" aria-live="polite">
       <div class="loot-head">
         <span class="loot-tier" id="lootTier">灵品</span>
         <span class="loot-slot" id="lootSlot">佩剑</span>
       </div>
       <div class="loot-name" id="lootName">青锋寒铁剑</div>
-      <div class="loot-stat" id="lootStat">攻 +18 · 暴击 +4%</div>
-      <div class="loot-diff" id="lootDiff">较当前 战力 +26</div>
+      <div class="loot-stat" id="lootStat">攻+18 · 暴+4%</div>
+      <div class="loot-diff" id="lootDiff">战力 +26</div>
       <div class="loot-actions">
-        <button type="button" class="btn-ink" id="btnMelt">化灵</button>
-        <button type="button" class="btn-vermilion" id="btnEquip">换上</button>
+        <button type="button" class="px-btn" id="btnMelt">化灵</button>
+        <button type="button" class="px-btn red" id="btnEquip">换上</button>
       </div>
     </section>
 
-    <!-- 极简浮动提示句（顿悟 / 突破 / 化灵 / 离线日志） -->
+    <!-- 轻盈像素浮动提示 -->
     <div id="toastMsg" class="toast-msg hidden"></div>
 
-    <!-- 折叠次级条：天象 / 姿态微卷（平时隐藏，保持 85%+ 净空） -->
+    <!-- 折叠次级微条：天象 / 姿态（回归极轻半透像素美学） -->
     <div id="subDrawer" class="sub-drawer hidden">
-      <div class="sub-row hidden" id="weatherDock">
+      <div class="px-strip hidden" id="weatherDock">
         <button type="button" data-w="sunrise" class="active">日出</button>
         <button type="button" data-w="sun">烈日</button>
         <button type="button" data-w="sunset">日落</button>
@@ -101,39 +89,38 @@
         <button type="button" data-w="storm">暴雨</button>
         <button type="button" id="btnBolt">引雷</button>
       </div>
-      <div class="sub-row hidden" id="poseDock">
-        <button type="button" data-p="0">立·观海</button>
-        <button type="button" data-p="1" class="active">坐·吐纳</button>
-        <button type="button" data-p="2">卧·小憩</button>
+      <div class="px-strip hidden" id="poseDock">
+        <button type="button" data-p="0">立</button>
+        <button type="button" data-p="1" class="active">坐</button>
+        <button type="button" data-p="2">卧</button>
         <button type="button" id="btnView">留白</button>
       </div>
     </div>
 
-    <!-- 6 槽人舟宣纸暗金卷轴面板 -->
-    <section id="gearDrawer" class="gear-drawer hidden" aria-label="人舟道场">
+    <!-- 6 槽人舟像素卷轴面板 -->
+    <section id="gearDrawer" class="px-panel gear-drawer hidden" aria-label="人舟道场">
       <div class="drawer-head">
-        <span>人舟道场</span>
-        <span class="drawer-sub" id="gearSub">攻 24 · 血 180 · 暴 8% · 闪 6%</span>
-        <button type="button" class="drawer-close" id="btnCloseGear">收卷</button>
+        <span>人舟</span>
+        <span class="drawer-sub" id="gearSub">攻 24 · 血 180</span>
+        <button type="button" class="drawer-close" id="btnCloseGear">收</button>
       </div>
       <div class="gear-grid" id="gearGrid"></div>
       <div class="drawer-foot">
-        <button type="button" class="btn-ink" id="btnBreak">突破境界</button>
-        <button type="button" class="btn-ink" id="btnRefine">祭炼灵竿</button>
+        <button type="button" class="px-btn" id="btnBreak">渡劫破境</button>
+        <button type="button" class="px-btn" id="btnRefine">祭炼灵竿</button>
       </div>
     </section>
 
-    <!-- 底部主动作朱砂印 + 4 格靛蓝暗金极简导航 -->
+    <!-- 底部轻盈悬浮像素印 + 极简透底导航（不占满宽黑条） -->
     <footer id="dockWrap">
-      <div class="main-cta-row">
-        <button type="button" class="auto-seal" id="btnAutoFish" title="龟息托管自动引灵">托管</button>
-        <button type="button" class="vermilion-cta" id="btnMainAction">
-          <span class="cta-main" id="ctaMainText">引灵垂钓</span>
-          <span class="cta-sub" id="ctaSubText">潜海捞珍</span>
+      <div class="action-row">
+        <button type="button" class="px-side" id="btnAutoFish" title="龟息托管">托管</button>
+        <button type="button" class="px-cta" id="btnMainAction">
+          <span id="ctaMainText">引灵垂钓</span>
         </button>
-        <button type="button" class="auto-seal" id="btnBattle" title="巡海除妖">巡海</button>
+        <button type="button" class="px-side" id="btnBattle" title="巡海除妖">巡海</button>
       </div>
-      <nav class="nav-bar" aria-label="主导航">
+      <nav class="px-nav" aria-label="主导航">
         <button type="button" class="nav-tab active" data-tab="cult">修炼</button>
         <button type="button" class="nav-tab" data-tab="fish">垂钓</button>
         <button type="button" class="nav-tab" data-tab="gear">人舟</button>

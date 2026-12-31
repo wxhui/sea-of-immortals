@@ -1,18 +1,16 @@
-// 沧溟寻仙 · 双模式玩法主控（水上修炼顿悟 + 水下 2秒引灵盲盒 / 5秒大货张力 + 6槽人舟卷轴）
+// 沧溟寻仙 · 双模式玩法主控（水上修炼顿悟 + 纯点按水下引灵/大货大力收竿 + 6槽人舟卷轴）
 const GamePlay = (() => {
   const $ = (id) => document.getElementById(id)
   const P = {
     mode: 'cult', // 'cult' 海面修炼 | 'fish' 海底引灵
     activePanel: null, // null | 'sky' | 'pose' | 'gear'
     castTimer: 0,
+    bigPullTimer: 0,
+    lastHorizonN: 0.4,
     autoTimer: 0,
     qiAccum: 0,
     epiphanyTimer: 9.0,
     epiphanyShown: false,
-    tensionActive: false,
-    tensionVal: 0.5,
-    tensionProg: 0,
-    holding: false,
     toastTimer: 0,
     hooks: null,
   }
@@ -42,11 +40,9 @@ const GamePlay = (() => {
     $('btnAutoFish').classList.toggle('active', s.autoFish)
 
     if (P.mode === 'fish') {
-      $('ctaMainText').textContent = P.tensionActive ? '按住收线' : (P.castTimer > 0 ? '引灵中…' : '起竿引灵')
-      $('ctaSubText').textContent = `耗灵饵 1 · 灵竿 ${s.rodLv} 阶`
+      $('ctaMainText').textContent = P.bigPullTimer > 0 ? '大力收竿' : (P.castTimer > 0 ? '引灵中…' : '起竿引灵')
     } else {
       $('ctaMainText').textContent = '引灵垂钓'
-      $('ctaSubText').textContent = '潜海捞珍'
     }
   }
 
@@ -84,8 +80,8 @@ const GamePlay = (() => {
     $('lootName').style.color = tier.color
     $('lootStat').textContent = GameState.formatStat(item)
     $('lootDiff').textContent = diff > 0 ? `较当前 战力 +${diff}` : (diff < 0 ? `较当前 战力 ${diff}` : '与当前战力相当')
-    $('lootDiff').style.color = diff > 0 ? '#78d6a8' : 'rgba(242,232,213,0.62)'
-    $('btnMelt').textContent = `化灵 (+${item.qiVal}修)`
+    $('lootDiff').style.color = diff > 0 ? '#78d6a8' : 'rgba(240,230,210,0.62)'
+    $('btnMelt').textContent = `化灵(+${item.qiVal}修)`
     $('lootCard').classList.remove('hidden')
   }
 
@@ -113,18 +109,17 @@ const GamePlay = (() => {
       if (P.hooks) P.hooks.setPose(3)
       openPanel(null)
     } else {
-      P.tensionActive = false
-      $('tensionBox').classList.add('hidden')
+      P.castTimer = 0
+      P.bigPullTimer = 0
       hideLoot()
-      if (P.hooks) P.hooks.setPose(1) // 海面常态默认盘坐吐纳修炼
+      if (P.hooks) P.hooks.setPose(1)
     }
     syncTopHud()
   }
 
   function startCast() {
-    if (CombatFX.isActive() || P.tensionActive || P.castTimer > 0) return
+    if (CombatFX.isActive() || P.bigPullTimer > 0 || P.castTimer > 0) return
     if (GameState.S.pendingLoot) {
-      // 自动把未处理旧签化灵，实现极速连点不卡手
       GameState.meltPending()
       hideLoot()
     }
@@ -136,29 +131,15 @@ const GamePlay = (() => {
     }
     GameState.S.bait -= 1
     GameState.S.totalCatches += 1
-    P.castTimer = 1.15 // 1.15 秒疾速起竿节奏，极爽连钓！
+    P.castTimer = 0.92 // 纯点按 0.92 秒疾速入水起竿
+    SoundFX.cast()
+    FishFX.startCast(CombatFX.canvas(), P.lastHorizonN)
     syncTopHud()
   }
 
-  function resolveCast() {
-    const roll = Math.random()
-    if (roll < 0.06 && GameState.S.totalCatches >= 3) {
-      toast('深海异动！鱼妖循灵丝来袭')
-      setMode('cult')
-      if (P.hooks) P.hooks.setPose(0)
-      CombatFX.start('demon', onCombatEnd)
-      return
-    }
-    if (roll < 0.16 && GameState.S.totalCatches >= 2 && !GameState.S.autoFish) {
-      // 偶发 5 秒大货拉扯张力博弈
-      P.tensionActive = true
-      P.tensionVal = 0.5
-      P.tensionProg = 0.12
-      $('tensionBox').classList.remove('hidden')
-      syncTopHud()
-      return
-    }
-    const item = GameData.rollLoot(GameState.S.realm, GameState.S.rodLv, false)
+  function deliverLoot(forceHigh) {
+    FishFX.startPop(CombatFX.canvas(), P.lastHorizonN, forceHigh)
+    const item = GameData.rollLoot(GameState.S.realm, GameState.S.rodLv, forceHigh)
     if (GameState.S.autoFish) {
       const cur = GameState.S.gear[item.slot]
       if (item.power <= cur.power) {
@@ -171,8 +152,29 @@ const GamePlay = (() => {
       GameState.S.autoFish = false
       toast(`托管钓得极品：${item.name}！`)
     }
+    if (!forceHigh) SoundFX.catchNormal()
     showLoot(item)
     syncTopHud()
+  }
+
+  function resolveCast() {
+    const roll = Math.random()
+    if (roll < 0.06 && GameState.S.totalCatches >= 3) {
+      toast('深海异动！鱼妖循灵丝来袭')
+      setMode('cult')
+      if (P.hooks) P.hooks.setPose(0)
+      CombatFX.start('demon', onCombatEnd)
+      return
+    }
+    if (roll < 0.24 && GameState.S.totalCatches >= 2) {
+      // 纯观赏「大货大力收竿」演出 + 古筝惊涛音效，无需复杂按键交互！
+      P.bigPullTimer = 1.38
+      SoundFX.catchBig()
+      FishFX.startBigPull(CombatFX.canvas(), P.lastHorizonN)
+      syncTopHud()
+      return
+    }
+    deliverLoot(false)
   }
 
   function onCombatEnd(win, enemy) {
@@ -199,6 +201,7 @@ const GamePlay = (() => {
     GameState.S.qi += bonus
     GameState.S.bait = Math.min(GameState.S.maxBait, GameState.S.bait + 3)
     GameState.save()
+    SoundFX.epiphany()
     setVertPoem(poem)
     toast(`${poem}（修为 +${bonus}）`, 3.0)
     syncTopHud()
@@ -209,15 +212,12 @@ const GamePlay = (() => {
     GameState.load()
     if (GameState.S.offlineNote) toast(GameState.S.offlineNote, 3.6)
 
-    $('btnMainAction').addEventListener('pointerdown', () => {
-      if (P.tensionActive) { P.holding = true; return }
+    $('btnMainAction').onclick = () => {
       if (P.mode !== 'fish') { setMode('fish'); startCast() }
       else startCast()
-    })
-    window.addEventListener('pointerup', () => { P.holding = false })
-    window.addEventListener('pointercancel', () => { P.holding = false })
-
+    }
     $('btnEquip').onclick = () => {
+      SoundFX.click()
       const res = GameState.equipPending()
       hideLoot()
       if (res) toast(`已佩 ${res.equipped.name}（旧物化灵 +${res.bonusQi}）`, 1.8)
@@ -225,12 +225,14 @@ const GamePlay = (() => {
       if (P.activePanel === 'gear') renderGearDrawer()
     }
     $('btnMelt').onclick = () => {
+      SoundFX.click()
       const it = GameState.meltPending()
       hideLoot()
       if (it) toast(`化灵成功：修为 +${it.qiVal} · 灵石 +${it.stoneVal}`, 1.6)
       syncTopHud()
     }
     $('btnAutoFish').onclick = () => {
+      SoundFX.click()
       GameState.S.autoFish = !GameState.S.autoFish
       if (GameState.S.autoFish && P.mode !== 'fish') setMode('fish')
       toast(GameState.S.autoFish ? '已启《龟息功》托管引灵' : '已停托管引灵', 1.6)
@@ -238,15 +240,17 @@ const GamePlay = (() => {
     }
     $('btnBattle').onclick = () => {
       if (P.mode === 'fish') setMode('cult')
-      if (P.hooks) P.hooks.setPose(0) // 立姿拔剑迎战
+      if (P.hooks) P.hooks.setPose(0)
       openPanel(null)
       CombatFX.start(null, onCombatEnd)
     }
     $('parryBtn').onclick = () => CombatFX.triggerParry()
     $('epiphanyOrb').onclick = claimEpiphany
-    $('btnCloseGear').onclick = () => openPanel(null)
+    $('btnCloseGear').onclick = () => { SoundFX.click(); openPanel(null) }
     $('btnBreak').onclick = () => {
       const r = GameState.tryBreakthrough()
+      if (r.ok) SoundFX.epiphany()
+      else SoundFX.click()
       toast(r.ok ? `天雷淬体！破境踏入【${r.realm.name}】` : r.msg, 2.8)
       if (r.ok && P.hooks) P.hooks.triggerBolt()
       syncTopHud()
@@ -254,6 +258,7 @@ const GamePlay = (() => {
     }
     $('btnRefine').onclick = () => {
       const r = GameState.tryRefineRod()
+      SoundFX.click()
       toast(r.ok ? `灵竿升至 ${r.rodLv} 阶，高品爆率提升` : r.msg, 2.2)
       syncTopHud()
       renderGearDrawer()
@@ -261,6 +266,7 @@ const GamePlay = (() => {
 
     document.querySelectorAll('.nav-tab').forEach((btn) => {
       btn.onclick = () => {
+        SoundFX.click()
         const tab = btn.dataset.tab
         if (tab === 'cult') { setMode('cult'); openPanel('pose') }
         else if (tab === 'fish') { setMode('fish') }
@@ -272,12 +278,12 @@ const GamePlay = (() => {
   }
 
   function tick(dt, horizonN) {
+    P.lastHorizonN = horizonN
     CombatFX.step(dt, horizonN)
     if (P.toastTimer > 0) {
       P.toastTimer -= dt
       if (P.toastTimer <= 0) $('toastMsg').classList.add('hidden')
     }
-    // 水上修炼态：自然吐纳增进修为 + 偶现日出/星夜顿悟光印
     if (P.mode === 'cult' && !CombatFX.isActive()) {
       P.qiAccum += dt * (2.2 + GameState.S.realm * 2.5)
       if (P.qiAccum >= 1) {
@@ -298,7 +304,6 @@ const GamePlay = (() => {
         }
       }
     }
-    // 水下 1.15 秒疾速起竿计时
     if (P.castTimer > 0) {
       P.castTimer -= dt
       if (P.castTimer <= 0) {
@@ -306,32 +311,16 @@ const GamePlay = (() => {
         resolveCast()
       }
     }
-    // 托管自动连钓
-    if (GameState.S.autoFish && P.mode === 'fish' && !P.castTimer && !P.tensionActive && !CombatFX.isActive() && !GameState.S.pendingLoot) {
+    if (P.bigPullTimer > 0) {
+      P.bigPullTimer -= dt
+      if (P.bigPullTimer <= 0) {
+        P.bigPullTimer = 0
+        deliverLoot(true)
+      }
+    }
+    if (GameState.S.autoFish && P.mode === 'fish' && !P.castTimer && !P.bigPullTimer && !CombatFX.isActive() && !GameState.S.pendingLoot) {
       P.autoTimer += dt
       if (P.autoTimer >= 0.45) { P.autoTimer = 0; startCast() }
-    }
-    // 5 秒大货拉扯张力博弈
-    if (P.tensionActive) {
-      const drift = (Math.sin(performance.now() * 0.005) * 0.28 - 0.34) * dt
-      P.tensionVal = Math.max(0.02, Math.min(0.98, P.tensionVal + (P.holding ? 0.62 * dt : 0) + drift))
-      const inSafe = P.tensionVal >= 0.28 && P.tensionVal <= 0.72
-      P.tensionProg += (inSafe ? 0.26 : -0.10) * dt
-      $('tensionNeedle').style.left = `${P.tensionVal * 100}%`
-      $('pullFill').style.width = `${Math.max(0, Math.min(100, P.tensionProg * 100))}%`
-      if (P.tensionProg >= 1) {
-        P.tensionActive = false
-        $('tensionBox').classList.add('hidden')
-        const loot = GameData.rollLoot(GameState.S.realm, GameState.S.rodLv, true)
-        toast('大货出水！得高阶异珍', 2.0)
-        showLoot(loot)
-        syncTopHud()
-      } else if (P.tensionProg <= 0) {
-        P.tensionActive = false
-        $('tensionBox').classList.add('hidden')
-        toast('鱼线松脱，大货潜回深渊', 1.8)
-        syncTopHud()
-      }
     }
   }
 

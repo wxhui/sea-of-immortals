@@ -30,8 +30,12 @@ void main() {
     vec2 ds = suv - uSunHalo.xy;
     ds.x *= aspect;
     float d = length(ds);
-    float r = max(0.02, uSunHalo.z);
-    float g = exp(-d / (r * 1.6)) * 0.24 + exp(-d / (r * 4.5)) * 0.11;
+    float r = max(0.018, uSunHalo.z);
+    // 太阳暖阳带水平朝霞微散射，月亮仅柔和圆形清辉
+    float isWarmSun = step(uSunHaloCol.b * 1.15, uSunHaloCol.r);
+    float dHoriz = length(vec2(ds.x * 0.42, ds.y * 1.35));
+    float g = exp(-d / (r * 1.9)) * 0.26 + exp(-d / (r * 5.2)) * 0.13
+            + isWarmSun * exp(-dHoriz / (r * 3.8)) * 0.12;
     col += uSunHaloCol * g * uSunHalo.w;
   }
 

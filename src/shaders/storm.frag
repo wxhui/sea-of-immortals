@@ -366,21 +366,52 @@ vec3 starField(vec2 pix, float horizonPx) {
   return tint * star * 1.25 * starsAmt * skyMask;
 }
 
-// 干净实心像素日月盘（柔和大气光晕移至高清合成层，彻底告别粗糙同心光带！）
+// 远景高辨识度像素日月：太阳炽白核+熔金+赤橘日轮+十字霞芒；月亮冷银+月海暗斑+盈凸冷影
 vec4 pixelCelestial(vec2 pix, float horizonPx) {
   float radN = uSunCfg.z;
   if (radN < 0.002 || pix.y >= horizonPx + 1.0) return vec4(0.0);
   vec2 center = floor(uSunCfg.xy * uLogical);
-  float radPx = max(6.0, radN * uLogical.y * 1.06);
+  float radPx = max(5.0, floor(radN * uLogical.y + 0.5));
   vec2 d = floor(pix) - center;
   float dist = length(d);
-  if (dist >= radPx) return vec4(0.0);
 
+  // 星夜明月：清冷银白 + 明显月海暗纹 + 右下盈凸月影弧，绝无十字芒
   if (uSunCfg.w > 0.5) {
-    float mare = step(0.56, vnoise(d * 0.24 + vec2(3.1, 1.7)));
-    return vec4(mix(vec3(0.96, 0.98, 0.90), vec3(0.76, 0.85, 0.84), mare * 0.42), 1.0);
+    if (dist >= radPx) return vec4(0.0);
+    float nr = dist / radPx;
+    // 月牙/盈凸暗侧（右下侧柔和冷蓝月影）
+    float cres = smoothstep(-radPx * 0.15, radPx * 0.55, d.x * 0.72 + d.y * 0.48);
+    float mare1 = step(0.54, vnoise(d * 0.32 + vec2(2.3, 4.1)));
+    float mare2 = step(0.62, vnoise(d * 0.55 + vec2(8.7, 1.9)));
+    vec3 moonLit = vec3(0.95, 0.98, 1.00);
+    vec3 moonMare = vec3(0.68, 0.78, 0.86);
+    vec3 moonShd = mix(uSkyMid * 1.15, vec3(0.32, 0.44, 0.62), 0.55);
+    vec3 col = mix(moonLit, moonMare, (mare1 * 0.52 + mare2 * 0.32));
+    col = mix(col, moonShd, step(0.52, cres) * 0.58 * step(0.35, nr));
+    return vec4(col, 1.0);
   }
-  return vec4(mix(uSunCol * 1.12, vec3(1.32, 1.22, 0.96), 0.58), 1.0);
+
+  // 远景炽日：3 阶色温日轮（炽白心 -> 暖金中圈 -> 朱橘外缘）
+  if (dist < radPx) {
+    float nr = dist / radPx;
+    vec3 coreCol = vec3(1.00, 0.99, 0.92);
+    vec3 midCol  = mix(vec3(1.00, 0.84, 0.42), uSunCol * 0.85, 0.42);
+    vec3 edgeCol = mix(vec3(0.96, 0.48, 0.18), uSunCol * 0.68, 0.35);
+    vec3 sunDisk = nr < 0.52 ? coreCol : (nr < 0.82 ? midCol : edgeCol);
+    return vec4(sunDisk, 1.0);
+  }
+
+  // 太阳专属细腻像素霞芒（水平朝霞拉伸 + 极细 1px 十字微芒，彻底区别于月亮，绝非粗环！）
+  float ax = abs(d.x);
+  float ay = abs(d.y);
+  float rayX = step(ay, 0.5) * sat(1.0 - (ax - radPx) / (radPx * 1.85)) * step(radPx, ax);
+  float rayY = step(ax, 0.5) * sat(1.0 - (ay - radPx) / (radPx * 1.25)) * step(radPx, ay);
+  // 贴近日轮外 2px 水平暖橘日晕微光（用 dither 轻柔过渡，不画硬圆环）
+  float warmStreak = exp(-ay / (radPx * 0.55)) * exp(-ax / (radPx * 2.8)) * 0.34;
+  float spark = max(rayX * 0.48, rayY * 0.34) + warmStreak;
+  if (spark < 0.06) return vec4(0.0);
+  vec3 rayCol = mix(vec3(1.0, 0.68, 0.28), vec3(1.0, 0.94, 0.72), max(rayX, rayY));
+  return vec4(rayCol * spark * uSunGlow, 0.0);
 }
 
 // 定期掠过日月前方的像素飞鸟群（3-4 只 3px 振翅剪影鸟）
@@ -413,41 +444,56 @@ float pixelBirds(vec2 pix, float horizonPx) {
   return hit * step(pix.y, horizonPx - 6.0);
 }
 
-// 硬边错落像素云朵（恒定单调向左缓慢漂移；太阳前自动留白清透，不挡朝阳！）
+// 硬边错落像素云朵（自然飘过太阳前方，近太阳处透出暖金穿云镶边！）
 vec4 pixelClouds(vec2 pix, float horizonPx) {
   if (pix.y >= horizonPx - 4.0) return vec4(0.0);
   vec2 ip = floor(pix);
   float wx1 = ip.x + uWorldX * 0.06 + uTime * 1.45;
   float wx2 = ip.x + uWorldX * 0.13 + uTime * 2.55;
-
-  // 太阳盘周围避让掩码（白昼/日出/日落时彻底清掉太阳前的横云带，画面清透大气！）
-  float sunClear = 1.0;
-  if (uSunCfg.z > 0.002 && uSunCfg.w < 0.5) {
-    vec2 sunC = floor(uSunCfg.xy * uLogical);
-    float radPx = max(6.0, uSunCfg.z * uLogical.y * 1.06);
-    float dSun = length((ip - sunC) * vec2(0.72, 1.0));
-    sunClear = smoothstep(radPx * 1.85, radPx * 3.10, dSun);
-  }
+  float wx3 = ip.x + uWorldX * 0.18 + uTime * 3.10;
 
   // 云层 1：高空疏朗断开的小云团
-  float band1 = exp(-pow((ip.y - horizonPx * 0.22) / (horizonPx * 0.10), 2.0));
-  float break1 = smoothstep(0.34, 0.74, vnoise(vec2(wx1 * 0.011 + 4.1, 2.3)));
+  float band1 = exp(-pow((ip.y - horizonPx * 0.24) / (horizonPx * 0.10), 2.0));
+  float break1 = smoothstep(0.32, 0.72, vnoise(vec2(wx1 * 0.011 + 4.1, 2.3)));
   float n1 = fbm(vec2(wx1 * 0.026, ip.y * 0.16)) * (0.65 + 0.35 * break1);
-  float c1 = step(0.65, n1 * 0.84 + band1 * 0.22) * sunClear;
+  float c1 = step(0.64, n1 * 0.84 + band1 * 0.22);
 
-  // 云层 2：中低空轻盈远云（避开太阳盘，只在远方天际舒展）
-  float band2 = exp(-pow((ip.y - horizonPx * 0.44) / (horizonPx * 0.09), 2.0));
-  float break2 = smoothstep(0.32, 0.72, vnoise(vec2(wx2 * 0.014 + 13.7, 5.9)));
-  float n2 = fbm(vec2(wx2 * 0.032 + 19.3, ip.y * 0.22 + 7.1)) * (0.68 + 0.32 * break2);
-  float c2 = step(0.66, n2 * 0.82 + band2 * 0.22) * sunClear;
+  // 云层 2：中空浮云（自然流经太阳所在高度带，疏朗断开不连成死带）
+  float band2 = exp(-pow((ip.y - horizonPx * 0.48) / (horizonPx * 0.11), 2.0));
+  float break2 = smoothstep(0.30, 0.70, vnoise(vec2(wx2 * 0.015 + 13.7, 5.9)));
+  float n2 = fbm(vec2(wx2 * 0.032 + 19.3, ip.y * 0.22 + 7.1)) * (0.66 + 0.34 * break2);
+  float c2 = step(0.65, n2 * 0.82 + band2 * 0.23);
 
-  float cloud = max(c1 * 0.72, c2);
+  // 云层 3：轻纱低云（细长金边薄云半掩朝阳下半部，增强自然穿云层次）
+  float sunY = uSunCfg.y * uLogical.y;
+  float band3 = exp(-pow((ip.y - (sunY + 3.0)) / 6.5, 2.0));
+  float break3 = smoothstep(0.30, 0.68, vnoise(vec2(wx3 * 0.018 + 6.4, 9.2)));
+  float n3 = fbm(vec2(wx3 * 0.036 + 3.2, ip.y * 0.26 + 1.4)) * (0.45 + 0.55 * break3);
+  float c3 = step(0.49, n3 * 0.72 + band3 * 0.36) * step(0.002, uSunCfg.z);
+
+  float cloud = max(max(c1 * 0.72, c2), c3 * 0.85);
   if (cloud < 0.05) return vec4(0.0);
-  float hi = step(0.71, max(n1 * 0.84 + band1 * 0.22, n2 * 0.82 + band2 * 0.22));
-  vec3 cLo = mix(uSkyMid * 0.92, uSkyLow * 0.72, 0.35);
-  vec3 cHi = mix(uSkyLow * 0.72, uCloudHi * 0.95, 0.55);
+
+  // 计算与日月距离，给飘过太阳前/近旁的云朵镀上暖金透光镶边（银边/金边散射）
+  float sunRim = 0.0;
+  float overSun = 0.0;
+  if (uSunCfg.z > 0.002) {
+    vec2 sunC = floor(uSunCfg.xy * uLogical);
+    float radPx = max(5.0, floor(uSunCfg.z * uLogical.y + 0.5));
+    float dSun = length((ip - sunC) * vec2(0.76, 1.0));
+    sunRim = exp(-dSun / (radPx * 2.4)) * uSunGlow;
+    overSun = smoothstep(radPx * 1.15, radPx * 0.65, length(ip - sunC));
+  }
+
+  float hi = step(0.70, max(n1 * 0.84 + band1 * 0.22, n2 * 0.82 + band2 * 0.23));
+  vec3 cLo = mix(uSkyMid * 0.88, uSkyLow * 0.74, 0.38);
+  vec3 cHi = mix(uSkyLow * 0.78, uCloudHi * 1.02, 0.58);
   vec3 cCol = mix(cLo, cHi, hi);
-  return vec4(cCol, cloud * (0.36 + 0.26 * c2));
+  // 太阳近旁薄云泛暖金透射光，半掩日轮而不死黑
+  vec3 rimTint = uSunCfg.w > 0.5 ? vec3(0.72, 0.86, 1.0) : vec3(1.0, 0.76, 0.38);
+  cCol = mix(cCol, rimTint, sat(sunRim * (0.52 + 0.35 * c3)));
+  float alpha = cloud * (0.42 + 0.28 * max(c2, c3)) * mix(1.0, 0.76, overSun);
+  return vec4(cCol, alpha);
 }
 
 // 极稀疏远海淡墨仙岛（大部分航程虚无海天一色）
