@@ -293,10 +293,15 @@ vec4 shadeVessel(vec2 p, vec2 fireP, float flicker, bool drawLine) {
   vec4 boat = shadeBoat(p, fireP, flicker);
   vec2 ip = floor(p);
 
-  // 1. 桅杆顶端迎风飘扬的暗朱像素测风带
+  // 1. 桅杆顶端迎风破浪的暗朱像素测风带（拉长迎风张力）
   vec2 mastTopP = boatUVToWorld(vec2(0.5556, 0.012));
-  vec4 mastFlag = evalRibbon(p, mastTopP, floor(12.0 + 4.0 * uWind), 0.7, 0.4, vec3(0.68, 0.18, 0.14), fireP, flicker);
+  vec4 mastFlag = evalRibbon(p, mastTopP, floor(15.0 + 5.0 * uWind), 0.75, 0.4, vec3(0.74, 0.20, 0.14), fireP, flicker);
   vec4 outCol = mix(boat, mastFlag, mastFlag.a * (1.0 - boat.a * 0.6));
+
+  // 1b. 船尾红灯笼底端 1px 滞后迎风微摆红穗（不动灯体，0 扭曲）
+  vec2 sternTasselP = boatUVToWorld(vec2(0.960, 0.705));
+  vec4 sternTassel = evalRibbon(p, sternTasselP, 3.0, 0.1, 1.35, vec3(0.72, 0.22, 0.16), fireP, flicker);
+  outCol = mix(outCol, sternTassel, sternTassel.a * (1.0 - boat.a));
 
   // 2. 1:1 独立道士 + 斗笠后 1px 像素青灰飘带
   vec2 rodBase, rodTip, scarfAnchor;
@@ -483,22 +488,25 @@ vec4 pixelClouds(vec2 pix, float horizonPx) {
   return vec4(cCol, alpha);
 }
 
-// 极稀疏远海淡墨仙岛（大部分航程虚无海天一色）
+// 巡航参照物：极淡融入海雾的远海像素仙岛、礁石与偶现孤塔（每 ~24 秒缓缓向左掠过，营造真实航速感！）
 float distantIsland(vec2 pix) {
-  float period = 1800.0;
-  float wx = pix.x + uWorldX * 0.14;
+  float period = 360.0;
+  float wx = pix.x + uWorldX * 0.16 + 110.0;
   float seg = floor(wx / period);
   float lx = mod(wx, period) - period * 0.5;
   float h = hash12(vec2(seg, 11.7));
-  if (h < 0.46) return 0.0;
-  float span = 44.0 + hash12(vec2(seg, 3.1)) * 34.0;
+  if (h < 0.24) return 0.0;
+  float span = 28.0 + hash12(vec2(seg, 3.1)) * 32.0;
   float u = lx / span;
-  if (abs(u) > 1.2) return 0.0;
-  float peak = (9.5 + hash12(vec2(seg, 5.9)) * 9.5) * (1.0 - uCinematic * 0.18);
-  float profile = exp(-u * u * 3.2) * peak + exp(-pow((u - 0.38) * 3.0, 2.0)) * peak * 0.50;
-  profile *= 0.86 + 0.14 * vnoise(vec2(wx * 0.08, seg));
-  float hFromSea = uHorizonPx - pix.y;
-  return smoothstep(profile + 1.4, profile - 1.2, hFromSea) * step(0.0, hFromSea);
+  if (abs(u) > 1.25) return 0.0;
+  float peak = (6.0 + hash12(vec2(seg, 5.9)) * 8.5) * (1.0 - uCinematic * 0.15);
+  // 双峰仙屿 / 孤礁形态变化
+  float profile = exp(-u * u * 3.6) * peak + exp(-pow((u - 0.42) * 3.4, 2.0)) * peak * 0.52;
+  // 极低概率在主峰上加一座 3px 细长远海孤塔剪影
+  if (h > 0.78 && abs(lx) < 1.1) profile = max(profile, peak + 3.2);
+  profile = floor(profile * (0.88 + 0.12 * vnoise(vec2(wx * 0.11, seg))) + 0.5);
+  float hFromSea = floor(uHorizonPx) - floor(pix.y);
+  return step(0.0, hFromSea) * step(hFromSea, profile);
 }
 
 // 精致多级分形树状闪电（4 层分形折弯 + 上粗下细 + 3 级有机分叉 + 云腔紫蓝放电）
@@ -732,11 +740,13 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
     bg = mix(bg, horizonHaze, ditherStep(skyHaze, 6.0, pix));
   }
 
-  // 极稀疏淡墨远岛（垂钓水下切面时淡出）
+  // 极淡雾色远海岛礁（底边自然溶入海平线雾气，垂钓下潜时淡出）
   float isl = distantIsland(pix) * (1.0 - uDive);
   if (isl > 0.5) {
-    vec3 islCol = mix(uWaterFar * 0.65, uSkyLow * 0.55, 0.45);
-    bg = mix(bg, islCol, 0.62);
+    float hFromSea = max(0.0, effHorizonPx - pix.y);
+    float baseFade = smoothstep(0.0, 3.5, hFromSea);
+    vec3 islCol = mix(uSkyLow, uWaterFar * 0.78, 0.48);
+    bg = mix(bg, islCol, 0.56 * baseFade);
   }
 
   // 像素层不再画粗糙棋盘格大灯晕（柔和光晕已移至高清合成层）
@@ -782,11 +792,11 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
       waterCol = mix(waterCol, reflVessel.rgb * 0.66, reflVessel.a * reflFade * (0.42 + 0.45 * cutRow));
     }
 
-    // 3. 非线性 Z-Depth 透视像素波纹（海平线前 6px 波纹保底严格归 0，杜绝暗夜海平线亮横线！）
+    // 3. 非线性 Z-Depth 透视像素波纹（近景显著提速强化迎浪巡航感，远海前 6px 静谧归 0！）
     float zCurve = pow(dn, 1.85);
     float zScale = pow(dn, 1.40);
     float waveVis = smoothstep(0.06, 0.44, dn);
-    float speedX = uWorldX * (0.14 + 0.92 * zCurve) + uTime * (2.6 + 13.0 * zCurve);
+    float speedX = uWorldX * (0.20 + 1.45 * zCurve) + uTime * (3.2 + 18.5 * zCurve);
     float segLen = mix(2.0, 14.0, zScale);
     float rowId = floor(wd);
     float segX = floor((pix.x + speedX + hash12(vec2(rowId, 7.3)) * 29.0) / segLen);
@@ -870,24 +880,54 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
       }
     }
 
-    // 船首破浪飞溅水花（在浪脊上方 1-4px 跃动 1px 亮沫）
-    float dBow = abs(pix.x - bowX);
-    if (dBow < 10.0 && dwWave >= -4.0 && dwWave <= 2.0) {
-      float sp = hash12(vec2(floor(pix.x), floor(pix.y) + floor(uTime * 8.0) * 7.0));
-      float prob = 0.55 + (dBow / 10.0) * 0.25 + max(0.0, -dwWave) * 0.08;
-      if (sp > prob) col = mix(col, uCrestCol * 1.15, 0.88);
+    // 船首真实重力抛物线破浪水珠（5 颗相位错开的水滴粒子向前扬起、随相对水流向后弧落入水！）
+    if (uDive < 0.75) {
+      float sprayFade = 1.0 - uDive;
+      vec2 ip = floor(pix);
+      float bowFloorX = floor(bowX);
+      float bowWaterY = floor(waterlineY);
+      // 船首贴水激浪白沫
+      float dBow = abs(ip.x - bowFloorX);
+      if (dBow <= 5.0 && dwWave >= -2.0 && dwWave <= 1.0) {
+        float foam = step(0.45, hash12(vec2(ip.x + floor(uTime * 10.0), ip.y * 3.1)));
+        col = mix(col, mix(uCrestCol, vec3(0.95, 0.98, 1.0), 0.45), foam * 0.85 * sprayFade);
+      }
+      // 5 颗抛物线飞溅水珠（1-2px 离散整数像素）
+      for (int i = 0; i < 5; i++) {
+        float fi = float(i);
+        float cyc = 0.74 + fi * 0.09;
+        float p = fract((uTime + fi * 0.37) / cyc);
+        float hPeak = 4.5 + mod(fi * 2.3, 4.5);
+        float fwd = 3.5 + mod(fi * 1.9, 4.0);
+        // 向前上方劈出，随后被迎面海流带向船尾方向抛物线回落
+        float px = bowFloorX + floor((-uBoatFlip) * (fwd * p - (9.5 + fi * 1.6) * p * p) + 0.5);
+        float py = bowWaterY - floor(4.0 * p * (1.0 - p) * hPeak + 0.5);
+        if (p < 0.88 && abs(ip.x - px) < 0.6 && abs(ip.y - py) < 0.6) {
+          col = mix(col, vec3(0.96, 0.99, 1.0), (1.0 - p * 0.5) * 0.92 * sprayFade);
+        }
+      }
     }
 
-    // 船尾起伏 V 形像素航迹
+    // 船尾扩散型双股 V 形白沫尾流（持续向后拉长、变宽、逐段断散淡出，强力传达航行速度！）
     float behind = (pix.x - sternX) * uBoatFlip;
-    if (behind > 0.0 && behind < 76.0) {
-      float wakeSpread = 1.5 + behind * 0.13;
-      if (dwWave >= -1.0 && dwWave <= wakeSpread + 1.5) {
-        float edgeDist = abs(dwWave - wakeSpread * 0.62);
-        float wNoise = hash12(vec2(floor((pix.x + uWorldX * 0.85 + uTime * 15.0) / 3.0), floor(dwWave) * 2.1));
-        float wakeHit = step(edgeDist, 1.1) * step(0.35 + behind / 95.0, wNoise);
-        col = mix(col, uCrestCol, wakeHit * (1.0 - behind / 78.0) * 0.78);
-      }
+    if (behind > -2.0 && behind < 108.0 && uDive < 0.75) {
+      float bNorm = sat(behind / 108.0);
+      float vSpread = 1.6 + behind * 0.145;
+      float wakeFlow = behind - uWorldX * 0.92 - uTime * 16.0;
+      float segW = mix(3.0, 9.0, bNorm);
+      float segId = floor(wakeFlow / segW);
+      float segF = fract(wakeFlow / segW);
+      float dash = step(0.14, segF) * step(segF, mix(0.88, 0.52, bNorm));
+      float nUpper = hash12(vec2(segId, 4.3));
+      float nLower = hash12(vec2(segId + 17.0, 9.1));
+      float nMid = hash12(vec2(floor(wakeFlow / 4.0), floor(dwWave) * 2.7));
+      // 上股贴水线尾浪 + 下股扩散尾浪 + 中心渐淡碎沫
+      float upperArm = step(abs(dwWave + 0.2 - vSpread * 0.16), 0.9) * step(0.28 + bNorm * 0.42, nUpper) * dash;
+      float lowerArm = step(abs(dwWave - vSpread * 0.82), 1.1) * step(0.24 + bNorm * 0.45, nLower) * dash;
+      float innerFoam = step(0.0, dwWave) * step(dwWave, vSpread * 0.82) * step(0.68 + bNorm * 0.24, nMid);
+      float wakeAlpha = max(max(upperArm * 0.72, lowerArm * 0.86), innerFoam * 0.42) * pow(1.0 - bNorm, 1.15) * (1.0 - uDive);
+      vec3 wakeCol = mix(uCrestCol, vec3(0.92, 0.97, 1.0), 0.35);
+      col = mix(col, wakeCol, wakeAlpha);
     }
   }
 
