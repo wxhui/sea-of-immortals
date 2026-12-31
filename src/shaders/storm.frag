@@ -7,8 +7,7 @@ uniform sampler2D uNormal;     // 300x201 古舟法线
 uniform sampler2D uEmissive;   // 300x201 古舟自发光遮罩
 uniform sampler2D uTaoistAlb;  // 128x32 独立道士四态精灵 (0立 1坐 2卧 3钓)
 uniform sampler2D uTaoistNrm;  // 128x32 道士法线
-uniform sampler2D uKunAnim;    // 288x300 百丈巨鲲 3 帧纵向动画精灵表
-uniform sampler2D uTurtleAnim; // 168x32 灵巧玄龟 3 帧横向动画精灵表
+uniform sampler2D uKunAnim;    // 288x300 远处深渊巨鲲剪影 3 帧精灵表
 
 uniform vec2 uRes;
 uniform vec2 uLogical;
@@ -594,91 +593,64 @@ vec3 evalSky(vec2 suv, vec2 pix, float horizonN) {
   return bg;
 }
 
-// 水上与水下共享的百丈巨鲲水平坐标（常态在海面露背鳍预兆，切垂钓在同位置看到完整百丈巨鲲！）
-float evalKunWorldX() {
-  float kPeriod = 38.0;
-  float kt = mod(uTime + 13.5, kPeriod) / kPeriod;
-  float kProg = kt + sin(kt * 12.566) * 0.012;
-  return mix(uLogical.x + 175.0, -175.0, kProg);
-}
-
-// 常态海面：巨鲲破水露出的巍峨背鳍与脊背剪影（位于远中景，被船身遮挡，自带翻涌白沫！）
-vec2 evalSurfaceKunFin(vec2 ip, float finBaseY) {
-  float kx = evalKunWorldX();
-  // 背鳍在 288px 巨鲲中心略偏右上方（x ≈ kx + 14）
-  float fx = floor(kx + 14.0);
-  vec2 d = ip - vec2(fx, floor(finBaseY));
-  if (abs(d.x) > 36.0 || d.y > 3.0 || d.y < -15.0) return vec2(0.0);
-  // 宽阔微弧的脊背隆起 + 高耸后倾的沧溟巨鳍
-  float spineH = exp(-pow((d.x + 4.0) / 24.0, 2.0)) * 4.5;
-  float finCurve = d.x - d.y * 0.65;
-  bool inFin = (d.y <= 0.0 && d.y >= -13.0 && finCurve > -8.0 && finCurve < 6.0 - (-d.y) * 0.45);
-  bool inSpine = (d.y <= 0.0 && -d.y <= spineH);
-  float hit = (inFin || inSpine) ? 1.0 : 0.0;
-  // 背鳍破水处的翻涌白色浪沫
-  float foam = 0.0;
-  if (abs(d.y) <= 1.2 && abs(d.x) < 28.0) {
-    float fn = hash12(vec2(floor((ip.x + uTime * 12.0) * 0.5), floor(d.y)));
-    foam = step(0.42 + abs(d.x) / 48.0, fn);
-  }
-  return vec2(hit, foam);
-}
-
-// 海面偶尔跃出的银豚/飞鱼（3 帧离散抛物线姿态 + 起跳/落水像素水花，0 扭曲！）
-vec2 evalJumpingDolphin(vec2 ip, float seaY) {
-  float cycle = 10.5;
-  float t = mod(uTime + 2.2, cycle);
-  if (t > 2.2) return vec2(0.0);
-  float seg = floor((uTime + 2.2) / cycle);
-  float startX = uLogical.x * (0.22 + hash12(vec2(seg, 4.7)) * 0.58);
+// 近中景清晰跃水银豚（体长 ~13px，高跃 23px，亮银肚皮 + 青蓝脊背 + 醒目起落水花涟漪，0 扭曲）
+vec3 evalJumpingDolphin(vec2 ip, float seaY) {
+  float cycle = 9.0;
+  float t = mod(uTime + 1.8, cycle);
+  if (t > 2.4) return vec3(0.0);
+  float seg = floor((uTime + 1.8) / cycle);
+  float startX = uLogical.x * (0.28 + hash12(vec2(seg, 4.7)) * 0.44);
   float dir = hash12(vec2(seg, 9.1)) > 0.5 ? 1.0 : -1.0;
-  float jumpY = floor(seaY + 4.0);
-  float bodyHit = 0.0;
+  float jumpY = floor(seaY);
+  float bodyType = 0.0;
   float splash = 0.0;
 
-  // 1. 跃水主段 (0.15 .. 1.35s)
-  if (t >= 0.15 && t <= 1.35) {
-    float p = (t - 0.15) / 1.20; // 0..1 抛物线
-    float px = floor(startX + dir * p * 30.0);
-    float py = floor(jumpY - 4.0 * p * (1.0 - p) * 15.0);
+  if (t >= 0.12 && t <= 1.48) {
+    float p = (t - 0.12) / 1.36;
+    float px = floor(startX + dir * p * 44.0);
+    float py = floor(jumpY - 4.0 * p * (1.0 - p) * 23.0);
     vec2 d = ip - vec2(px, py);
     d.x *= dir;
-    if (abs(d.x) <= 5.0 && abs(d.y) <= 3.0) {
-      // 3 帧离散像素姿态：0仰头跃起 / 1水平滑翔 / 2俯身扎水
+    if (abs(d.x) <= 7.0 && abs(d.y) <= 5.0 && ip.y <= jumpY) {
       if (p < 0.34) {
-        bodyHit = ((d.x == -2.0 && d.y == 2.0) || (d.x >= -1.0 && d.x <= 0.0 && d.y == 1.0)
-                || (d.x >= 0.0 && d.x <= 2.0 && d.y == 0.0) || (d.x == 2.0 && d.y == -1.0)
-                || (d.x == 0.0 && d.y == -1.0)) ? 1.0 : 0.0;
+        bool back = (d.x >= -4.0 && d.x <= 3.0 && abs(d.y + floor(d.x * 0.7)) <= 1.0)
+                 || (d.x == 0.0 && d.y == -2.0) || (d.x == -1.0 && d.y == -2.0)
+                 || (d.x == -5.0 && (d.y == 3.0 || d.y == 4.0));
+        bool belly = (d.x >= -2.0 && d.x <= 3.0 && d.y == -floor(d.x * 0.7) + 1.0);
+        if (belly) bodyType = 2.0; else if (back) bodyType = 1.0;
       } else if (p < 0.68) {
-        bodyHit = ((d.x >= -3.0 && d.x <= 3.0 && d.y == 0.0)
-                || (d.x >= -1.0 && d.x <= 1.0 && d.y == -1.0)
-                || (d.x == -4.0 && abs(d.y) == 1.0)) ? 1.0 : 0.0;
+        bool back = (d.x >= -4.0 && d.x <= 5.0 && d.y >= -1.0 && d.y <= 0.0)
+                 || (d.x >= -1.0 && d.x <= 1.0 && d.y == -2.0)
+                 || (d.x == 0.0 && d.y == -3.0)
+                 || (d.x == -5.0 && abs(d.y) <= 1.0) || (d.x == -6.0 && abs(d.y) == 2.0);
+        bool belly = (d.x >= -3.0 && d.x <= 4.0 && d.y == 1.0);
+        if (belly) bodyType = 2.0; else if (back) bodyType = 1.0;
       } else {
-        bodyHit = ((d.x == -2.0 && d.y == -2.0) || (d.x >= -1.0 && d.x <= 0.0 && d.y == -1.0)
-                || (d.x >= 0.0 && d.x <= 2.0 && d.y == 0.0) || (d.x == 2.0 && d.y == 1.0)
-                || (d.x == 0.0 && d.y == -1.0)) ? 1.0 : 0.0;
+        bool back = (d.x >= -4.0 && d.x <= 3.0 && abs(d.y - floor(d.x * 0.7)) <= 1.0)
+                 || (d.x == 0.0 && d.y == -2.0) || (d.x == 1.0 && d.y == -2.0)
+                 || (d.x == -5.0 && (d.y == -3.0 || d.y == -4.0));
+        bool belly = (d.x >= -2.0 && d.x <= 3.0 && d.y == floor(d.x * 0.7) + 1.0);
+        if (belly) bodyType = 2.0; else if (back) bodyType = 1.0;
       }
-      if (ip.y > jumpY) bodyHit = 0.0;
     }
   }
-  // 2. 起跳水花 (0.05..0.45s) & 落水水花涟漪 (1.28..2.05s)
   for (int k = 0; k < 2; k++) {
-    float st = k == 0 ? (t - 0.08) : (t - 1.30);
-    float sx = k == 0 ? startX : (startX + dir * 30.0);
-    if (st >= 0.0 && st < 0.55) {
-      float sp = st / 0.55;
+    float st = k == 0 ? (t - 0.04) : (t - 1.40);
+    float sx = k == 0 ? startX : (startX + dir * 44.0);
+    if (st >= 0.0 && st < 0.75) {
+      float sp = st / 0.75;
       vec2 ds = ip - vec2(floor(sx), jumpY);
-      // 向上溅射的 3 颗像素水珠
-      float sprayH = floor(4.0 * sp * (1.0 - sp) * 6.0);
-      if (abs(ds.x) <= floor(2.0 + sp * 4.0) && ds.y <= 0.0 && ds.y >= -sprayH) {
-        if (hash12(vec2(floor(ds.x), floor(st * 12.0))) > 0.55) splash = 1.0;
+      float sprayH = floor(4.0 * sp * (1.0 - sp) * 10.0);
+      if (abs(ds.x) <= floor(3.0 + sp * 6.0) && ds.y <= 0.0 && ds.y >= -sprayH) {
+        if (hash12(vec2(floor(ds.x), floor(ds.y) + floor(st * 14.0))) > 0.45) splash = 1.0;
       }
-      // 水面扩散像素椭圆涟漪
-      float rad = 2.0 + sp * 8.0;
-      if (abs(length(ds * vec2(0.7, 2.2)) - rad) < 0.9 && ds.y >= -1.0) splash = max(splash, 0.75);
+      float r1 = 3.0 + sp * 11.0;
+      float r2 = 1.0 + sp * 6.0;
+      float ell = length(ds * vec2(0.65, 2.2));
+      if ((abs(ell - r1) < 1.0 || abs(ell - r2) < 0.85) && ds.y >= -1.0) splash = max(splash, 0.85);
     }
   }
-  return vec2(bodyHit, splash);
+  return vec3(bodyType, splash, 0.0);
 }
 
 //__UNDERWATER__
@@ -806,27 +778,6 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
     }
   }
 
-  // 6.5 常态海面远中景奇观：巨鲲破水背鳍预兆 + 偶现银豚/飞鱼跃水（位于古舟背后，天然被船身遮挡拉出距离感！）
-  if (uDive < 0.85) {
-    float finAlpha = 1.0 - smoothstep(0.15, 0.85, uDive);
-    vec2 kunFin = evalSurfaceKunFin(floor(pix), effHorizonPx + 4.0);
-    if (kunFin.x > 0.5) {
-      vec3 finCol = mix(uWaterNear * 0.85 + vec3(0.03, 0.09, 0.14), uSkyLow * 0.45, 0.25);
-      col = mix(col, finCol, 0.88 * finAlpha);
-    }
-    if (kunFin.y > 0.5) {
-      col = mix(col, uCrestCol, 0.78 * finAlpha);
-    }
-    vec2 dol = evalJumpingDolphin(floor(pix), effHorizonPx + 5.0);
-    if (dol.x > 0.5) {
-      vec3 dolCol = mix(vec3(0.28, 0.48, 0.58), uCrestCol, 0.42);
-      col = mix(col, dolCol, 0.92 * finAlpha);
-    }
-    if (dol.y > 0.1) {
-      col = mix(col, uCrestCol * 1.1, dol.y * 0.82 * finAlpha);
-    }
-  }
-
   // 7. 船体与道士绘制在“起伏前景浪脊”上方：浪峰高于吃水线时自然遮挡船底！
   if (pix.y < waterlineY) {
     vec4 vesselPx = shadeVessel(pix, fireP, flicker, true);
@@ -875,6 +826,20 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
 
   if (pix.y < effHorizonPx) {
     col += fractalLightning(suv, horizonN);
+  }
+
+  // 9. 近中景清晰跃水银豚与起落水花（常态航行可见，一眼清晰灵动）
+  if (uDive < 0.65) {
+    float dAlpha = 1.0 - smoothstep(0.15, 0.65, uDive);
+    vec3 dol = evalJumpingDolphin(floor(pix), baseWaterY + 18.0);
+    if (dol.x > 0.5) {
+      vec3 backCol  = mix(vec3(0.16, 0.34, 0.48), uSkyLow * 0.65, 0.25);
+      vec3 bellyCol = mix(vec3(0.76, 0.88, 0.94), uCrestCol * 1.05, 0.45);
+      col = mix(col, dol.x > 1.5 ? bellyCol : backCol, 0.96 * dAlpha);
+    }
+    if (dol.y > 0.1) {
+      col = mix(col, uCrestCol * 1.15, dol.y * 0.88 * dAlpha);
+    }
   }
 
   // 2. 像素细雨丝（严格只下在水面之上，绝不穿透进入海底剖面！）
