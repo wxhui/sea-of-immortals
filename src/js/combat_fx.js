@@ -153,7 +153,7 @@ const CombatFX = (() => {
     const isLand = cv.width > cv.height
     return {
       x: Math.round(cv.width * (isLand ? 0.80 : 0.79)),
-      y: Math.round(cv.height * (isLand ? (horizonN + 0.05) : (horizonN + 0.115))),
+      y: Math.round(cv.height * (isLand ? (horizonN + 0.12) : (horizonN + 0.17))),
     }
   }
 

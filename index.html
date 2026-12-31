@@ -522,7 +522,7 @@ float bayer4(vec2 p) {
 float ditherStep(float t, float levels, vec2 px) {
   float v = sat(t) * levels;
   float b = bayer4(px);
-  return floor(v + (b - 0.5) * 0.85) / levels;
+  return clamp(floor(v + (b - 0.5) * 0.85) / levels, 0.0, 1.0);
 }
 
 float hash12(vec2 p) {
@@ -1484,12 +1484,20 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
   float flicker = 0.90 + 0.10 * sin(uTime * 12.0);
   vec2 fireP = boatUVToWorld(vec2(0.029, 0.660));
   float effHorizonPx = floor(uHorizonPx);
-  // 常态航行船坐进海面中景(远海下方 10px)；垂钓下摇时切为水线平视切面，夹层收拢为 0，无缝过渡！
-  float seaBackDepth = floor(10.0 * (1.0 - uDive) + 0.5);
+  // 常态航行船坐进海面中景(远海下方 22px，露出辽阔远海纵深)；垂钓下摇时切为水线平视切面，夹层收拢为 0！
+  float seaBackDepth = floor(22.0 * (1.0 - uDive) + 0.5);
   float baseWaterY = effHorizonPx + seaBackDepth; // 全局恒定水平基准（严禁含 pix.x 波形，杜绝水下生物按列扭曲！）
   float waterlineY = baseWaterY + hullWaveOffset(pix.x);
 
   vec3 bg = evalSky(suv, pix, horizonN);
+
+  // 海平线大气散射柔化（天空侧 14px 用 Bayer 抖动平滑融入天际海雾，垂钓剖面时自动收拢）
+  vec3 horizonHaze = mix(uSkyLow, uMistCol, 0.35);
+  if (pix.y < effHorizonPx && uDive < 0.95) {
+    float skyDist = max(0.0, effHorizonPx - pix.y);
+    float skyHaze = exp(-skyDist / 8.5) * 0.42 * (1.0 - uDive);
+    bg = mix(bg, horizonHaze, ditherStep(skyHaze, 4.0, pix));
+  }
 
   // 极稀疏淡墨远岛（垂钓水下切面时淡出）
   float isl = distantIsland(pix) * (1.0 - uDive);
@@ -1520,10 +1528,13 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
     float seaH = max(12.0, uLogical.y - effHorizonPx);
     float dn = sat(wd / seaH);
 
-    // 1. 限色 5 阶 Bayer 抖动深海基底
-    float seaBand = ditherStep(pow(dn, 0.78), 5.0, pix);
-    vec3 waterCol = mix(uWaterFar, uWaterNear, seaBand);
-    if (wd < 1.0) waterCol = mix(waterCol, mix(uSkyLow, uCrestCol, 0.5), 0.55);
+    // 1. 海平线大气雾化融接 + 非线性 Z-Depth 水色透视（pow(dn, 1.75) 远浅近深，彻底消除水平硬切割！）
+    vec3 farSeaBase = mix(horizonHaze, uWaterFar, smoothstep(0.0, 0.16, dn));
+    float seaBand = ditherStep(pow(dn, 1.75), 6.0, pix);
+    vec3 waterCol = mix(farSeaBase, uWaterNear, seaBand);
+    // 海平线下方 0~16px 像素级 Bayer 抖动海雾过渡带（天海柔和相融）
+    float seaMist = exp(-wd / 10.5) * 0.46 * (1.0 - uDive);
+    waterCol = mix(waterCol, horizonHaze, ditherStep(seaMist, 5.0, pix));
 
     // 2. 离散行级破碎船体倒影（仅在船吃水线下方出现，按行整像素错位！）
     if (pix.y >= waterlineY) {
@@ -1537,31 +1548,37 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
       waterCol = mix(waterCol, reflVessel.rgb * 0.66, reflVessel.a * reflFade * (0.42 + 0.45 * cutRow));
     }
 
-    // 3. 多层视差水平短横线像素波纹（远密近疏、向左滚过）
-    float zScale = mix(0.28, 1.0, pow(dn, 0.65));
-    float speedX = uWorldX * (0.20 + 0.85 * zScale) + uTime * (4.0 + 11.0 * zScale);
-    float segLen = mix(3.0, 12.0, zScale);
+    // 3. 非线性 Z-Depth 透视像素波纹（pow(dn, 1.85)：远海细密低对比，近海粗大深邃！）
+    float zCurve = pow(dn, 1.85);
+    float zScale = pow(dn, 1.40);
+    float waveVis = smoothstep(0.03, 0.36, dn);
+    float speedX = uWorldX * (0.14 + 0.92 * zCurve) + uTime * (2.6 + 13.0 * zCurve);
+    float segLen = mix(2.0, 14.0, zScale);
     float rowId = floor(wd);
     float segX = floor((pix.x + speedX + hash12(vec2(rowId, 7.3)) * 29.0) / segLen);
     float segLocal = fract((pix.x + speedX + hash12(vec2(rowId, 7.3)) * 29.0) / segLen);
     float hSeg = hash12(vec2(segX, rowId * 1.7 + floor(uTime * 2.6 + rowId * 0.3) * 0.13));
 
     float dashMask = step(0.12, segLocal) * step(segLocal, 0.86);
-    float waveSpark = step(0.64, hSeg) * dashMask;
-    float darkTrough = step(hSeg, 0.22) * dashMask;
-    waterCol = mix(waterCol, waterCol * 0.78, darkTrough * 0.65);
-    waterCol = mix(waterCol, mix(waterCol, uCrestCol, 0.32), waveSpark * (0.35 + 0.30 * dn));
+    float waveSpark = step(0.62, hSeg) * dashMask;
+    float darkTrough = step(hSeg, 0.24) * dashMask;
+    waterCol = mix(waterCol, waterCol * 0.76, darkTrough * (0.12 + 0.62 * waveVis));
+    waterCol = mix(waterCol, mix(waterCol, uCrestCol, 0.34), waveSpark * (0.12 + 0.56 * waveVis));
 
-    // 4. 太阳/明月闪烁像素波光柱
+    // 4. 倒梯形透视日/月波光水路（从海平线正下方起笔：远端窄密星点 -> 近端宽大水波光斑！）
     if (uSunCfg.z > 0.002) {
       float sunX = uSunCfg.x * uLogical.x;
-      float dxSun = abs(pix.x - sunX);
-      float colW = mix(10.0, 34.0, pow(dn, 0.85)) * (0.85 + 0.35 * sin(rowId * 0.6 - uTime * 2.4));
-      float inPath = exp(-dxSun * dxSun / max(16.0, colW * colW));
-      float glintHash = hash12(vec2(floor((pix.x + speedX * 0.5) / mix(2.0, 8.0, zScale)), rowId * 3.1 + floor(uTime * 4.5) * 0.17));
-      float glint = step(1.0 - inPath * 0.82, glintHash);
-      vec3 glintCol = (uSunCfg.w > 0.5) ? vec3(0.84, 0.94, 0.98) : mix(uSunCol * 1.15, vec3(1.25, 1.05, 0.68), 0.5);
-      waterCol = mix(waterCol, glintCol, glint * (0.72 + 0.25 * (1.0 - dn)));
+      float sway = sin(rowId * 0.55 - uTime * 2.3 + uWorldX * 0.025) * (0.8 + dn * 8.0);
+      float dxSun = abs((pix.x + sway) - sunX);
+      float colW = mix(3.2, 36.0, pow(dn, 1.45)) * (0.86 + 0.28 * sin(rowId * 0.62 - uTime * 2.4));
+      float inPath = exp(-dxSun * dxSun / max(9.0, colW * colW));
+      float glintCell = mix(1.5, 9.5, pow(dn, 1.38));
+      float glintHash = hash12(vec2(floor((pix.x + speedX * 0.45) / glintCell), rowId * 3.1 + floor(uTime * 4.5) * 0.17));
+      // 远端贴近海平线处聚成细碎明亮水门星点，近端展开宽大破碎水波光斑
+      float farShimmer = exp(-dn * 5.2) * inPath * 0.48;
+      float glint = step(1.0 - inPath * mix(0.90, 0.78, dn), glintHash);
+      vec3 glintCol = (uSunCfg.w > 0.5) ? vec3(0.84, 0.94, 0.98) : mix(uSunCol * 1.15, vec3(1.26, 1.08, 0.74), 0.52);
+      waterCol = mix(waterCol, glintCol, sat(farShimmer + glint * mix(0.85, 0.74, dn)));
     }
 
     // 5. 夜间船首暖橙孤灯水平短横波光倒影
@@ -2664,7 +2681,7 @@ const CombatFX = (() => {
     const isLand = cv.width > cv.height
     return {
       x: Math.round(cv.width * (isLand ? 0.80 : 0.79)),
-      y: Math.round(cv.height * (isLand ? (horizonN + 0.05) : (horizonN + 0.115))),
+      y: Math.round(cv.height * (isLand ? (horizonN + 0.12) : (horizonN + 0.17))),
     }
   }
 
@@ -3527,7 +3544,7 @@ function setTheme(key, instant) {
   app.arcPhase = p.arcPhase
   if (instant) {
     app.theme = Themes.clone(key)
-    const horizonN = app.landscape ? 0.72 : 0.70
+    const horizonN = app.landscape ? 0.60 : 0.58
     app.theme.sunPos = Themes.sunArcPos(app.arcPhase, horizonN)
   }
   syncWeatherButtons(key)
@@ -3655,10 +3672,10 @@ function tick(ms) {
   if (Math.abs(app.vx) > 2.2) app.facing = app.vx < 0 ? 1 : -1
   app.worldX += app.vx * dt
 
-  // 垂钓姿态平滑下摇镜头展开沧溟海底剖面（上方 36% 孤舟水面，下方 64% 海底世界）
+  // 垂钓姿态平滑下摇镜头展开沧溟海底剖面（常态海平线 58% 留出开阔远海纵深，垂钓下摇至 36%）
   const diveTarget = app.pose === 3 ? 1 : 0
   app.dive += (diveTarget - app.dive) * (1 - Math.exp(-dt * 3.2))
-  const baseHorizonN = app.landscape ? 0.72 : 0.70
+  const baseHorizonN = app.landscape ? 0.60 : 0.58
   const diveHorizonN = app.landscape ? 0.44 : 0.36
   const horizonN = baseHorizonN + (diveHorizonN - baseHorizonN) * app.dive
   const blendRate = 1 - Math.exp(-dt * 2.4)
@@ -3733,8 +3750,8 @@ function tick(ms) {
   const boatW = BOAT_ART_W
   const boatH = boatW * BOAT_ASPECT
   const boatX = Math.round(logW * (app.landscape ? (0.40 + app.cinematic * 0.03) : (0.46 - app.cinematic * 0.03)))
-  // 常态航行船坐进海面中景(远海下方 10px)；垂钓下摇时切为平视水线切面，船背夹层平滑收拢为 0！
-  const seaBackDepth = Math.round(10 * (1 - app.dive))
+  // 常态航行船坐进海面中景(远海下方 22px，露出辽阔远海水路)；垂钓下摇时平滑收拢为 0！
+  const seaBackDepth = Math.round(22 * (1 - app.dive))
   const boatY = Math.round(horizonPx + seaBackDepth - boatH * 0.5 + 3 + Math.round(app.bobY))
 
   StormGL.render({
@@ -3781,7 +3798,7 @@ async function boot() {
   setTheme(qs.get('weather') || 'sunrise', true)
   if (qs.get('phase')) {
     app.arcPhase = parseFloat(qs.get('phase'))
-    app.theme.sunPos = Themes.sunArcPos(app.arcPhase, app.landscape ? 0.72 : 0.70)
+    app.theme.sunPos = Themes.sunArcPos(app.arcPhase, app.landscape ? 0.60 : 0.58)
   }
   if (qs.get('freeze') === '1') app.freezeCycle = true
   if (qs.get('pose') && qs.get('pose') in POSE_MAP) {

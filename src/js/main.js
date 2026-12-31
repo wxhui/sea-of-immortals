@@ -73,7 +73,7 @@ function setTheme(key, instant) {
   app.arcPhase = p.arcPhase
   if (instant) {
     app.theme = Themes.clone(key)
-    const horizonN = app.landscape ? 0.72 : 0.70
+    const horizonN = app.landscape ? 0.60 : 0.58
     app.theme.sunPos = Themes.sunArcPos(app.arcPhase, horizonN)
   }
   syncWeatherButtons(key)
@@ -201,10 +201,10 @@ function tick(ms) {
   if (Math.abs(app.vx) > 2.2) app.facing = app.vx < 0 ? 1 : -1
   app.worldX += app.vx * dt
 
-  // 垂钓姿态平滑下摇镜头展开沧溟海底剖面（上方 36% 孤舟水面，下方 64% 海底世界）
+  // 垂钓姿态平滑下摇镜头展开沧溟海底剖面（常态海平线 58% 留出开阔远海纵深，垂钓下摇至 36%）
   const diveTarget = app.pose === 3 ? 1 : 0
   app.dive += (diveTarget - app.dive) * (1 - Math.exp(-dt * 3.2))
-  const baseHorizonN = app.landscape ? 0.72 : 0.70
+  const baseHorizonN = app.landscape ? 0.60 : 0.58
   const diveHorizonN = app.landscape ? 0.44 : 0.36
   const horizonN = baseHorizonN + (diveHorizonN - baseHorizonN) * app.dive
   const blendRate = 1 - Math.exp(-dt * 2.4)
@@ -279,8 +279,8 @@ function tick(ms) {
   const boatW = BOAT_ART_W
   const boatH = boatW * BOAT_ASPECT
   const boatX = Math.round(logW * (app.landscape ? (0.40 + app.cinematic * 0.03) : (0.46 - app.cinematic * 0.03)))
-  // 常态航行船坐进海面中景(远海下方 10px)；垂钓下摇时切为平视水线切面，船背夹层平滑收拢为 0！
-  const seaBackDepth = Math.round(10 * (1 - app.dive))
+  // 常态航行船坐进海面中景(远海下方 22px，露出辽阔远海水路)；垂钓下摇时平滑收拢为 0！
+  const seaBackDepth = Math.round(22 * (1 - app.dive))
   const boatY = Math.round(horizonPx + seaBackDepth - boatH * 0.5 + 3 + Math.round(app.bobY))
 
   StormGL.render({
@@ -327,7 +327,7 @@ async function boot() {
   setTheme(qs.get('weather') || 'sunrise', true)
   if (qs.get('phase')) {
     app.arcPhase = parseFloat(qs.get('phase'))
-    app.theme.sunPos = Themes.sunArcPos(app.arcPhase, app.landscape ? 0.72 : 0.70)
+    app.theme.sunPos = Themes.sunArcPos(app.arcPhase, app.landscape ? 0.60 : 0.58)
   }
   if (qs.get('freeze') === '1') app.freezeCycle = true
   if (qs.get('pose') && qs.get('pose') in POSE_MAP) {
