@@ -712,11 +712,11 @@ vec3 evalJumpingSpiritFish(vec2 ip, float seaY) {
 
 //__UNDERWATER__
 
-// 船底吃水线处的起伏 2D 像素前景海浪轮廓（随航行滚过，浪峰吞没船底、浪谷露红舷！）
+// 船底吃水线处的细腻微浪轮廓（±1px 克制自然微浪从船首向船尾滚过，告别大幅蛇形硬割线！）
 float hullWaveOffset(float x) {
-  float w1 = sin((x + uWorldX * 0.62) * 0.095 + uTime * 2.55) * 1.85;
-  float w2 = sin((x + uWorldX * 0.95) * 0.21 - uTime * 3.45 + 1.3) * 1.05;
-  return floor((w1 + w2) * (0.72 + 0.55 * uEnvB.z) + 0.5);
+  float w1 = sin((x + uWorldX * 0.85) * 0.11 + uTime * 3.10) * 0.72;
+  float w2 = sin((x + uWorldX * 1.35) * 0.24 + uTime * 4.40 + 1.3) * 0.36;
+  return floor((w1 + w2) * (0.85 + 0.35 * uEnvB.z) + 0.5);
 }
 
 vec3 renderScene(vec2 suv, vec2 fragPx) {
@@ -809,6 +809,21 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
     waterCol = mix(waterCol, waterCol * 0.76, darkTrough * 0.68 * waveVis);
     waterCol = mix(waterCol, mix(waterCol, uCrestCol, 0.34), waveSpark * 0.62 * waveVis);
 
+    // 3b. 近中景高速掠过的稀疏修长浪脊线（供人眼追踪的清晰航速参照物，瞬间拉满行进感！）
+    if (dn > 0.14) {
+      float swellBand = floor(wd / 3.0);
+      float swellSpd = uWorldX * (0.45 + 1.85 * zCurve) + uTime * (6.0 + 22.0 * zCurve);
+      float cellW = mix(34.0, 74.0, zScale);
+      float sx = (pix.x + swellSpd + hash12(vec2(swellBand, 19.7)) * 120.0);
+      float cid = floor(sx / cellW);
+      float cf = fract(sx / cellW);
+      float pick = hash12(vec2(cid, swellBand * 3.7 + 1.3));
+      float rowInBand = mod(floor(wd), 3.0);
+      // 仅 ~16% 稀疏出现 1px 细长连贯亮浪线（中间略厚、两端渐细），不杂乱且高速稳定向左掠过
+      float streak = step(0.84, pick) * step(0.18, cf) * step(cf, 0.58) * step(rowInBand, 0.5);
+      waterCol = mix(waterCol, mix(waterCol, uCrestCol, 0.54), streak * smoothstep(0.14, 0.45, dn) * 0.72);
+    }
+
     // 4. 倒梯形透视日/月波光水路（从海平线正下方起笔：远端窄密星点 -> 近端宽大水波光斑！）
     if (uSunCfg.z > 0.002) {
       float sunX = uSunCfg.x * uLogical.x;
@@ -855,52 +870,53 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
     }
   }
 
-  // 7. 船体与道士绘制在“起伏前景浪脊”上方：浪峰高于吃水线时自然遮挡船底！
+  // 7. 船体与道士绘制（船底最后 1~2px 自然浸水润色，与下方船影无缝相融，彻底告别生硬切割感！）
   if (pix.y < waterlineY) {
     vec4 vesselPx = shadeVessel(pix, fireP, flicker, true);
-    col = mix(col, vesselPx.rgb, vesselPx.a);
+    float wetEdge = smoothstep(2.5, 0.0, waterlineY - pix.y) * (1.0 - uDive * 0.6);
+    vec3 wetHull = mix(vesselPx.rgb, mix(uWaterFar, uWaterNear, 0.55) * 0.85, wetEdge * 0.34);
+    col = mix(col, wetHull, vesselPx.a);
   }
 
-  // 8. 船底起伏像素浪脊线 + 拍舷白沫 + 船首破浪飞沫 + 船尾 V 形起伏航迹！
+  // 8. 连贯航行水动力：船首八字破浪白肩 → 沿舷高速滑逝断续细沫 → 船尾扩散 V 形白沫尾流（彻底去硬白线与黑边！）
   {
     float bowX = boatUVToWorld(vec2(0.08, 0.92)).x;
     float sternX = boatUVToWorld(vec2(0.92, 0.92)).x;
-    float minX = min(bowX, sternX);
-    float maxX = max(bowX, sternX);
-    float dwWave = pix.y - waterlineY; // 0 = 起伏浪脊线正中
+    float hullLen = max(12.0, abs(sternX - bowX));
+    float alongX = (pix.x - bowX) * uBoatFlip; // 0 = 船首切水点, hullLen = 船尾
+    float alongN = alongX / hullLen;
+    float dwWave = pix.y - waterlineY; // 0 = 微浪吃水线
+    vec3 foamCol = mix(uCrestCol, vec3(0.93, 0.97, 1.0), 0.42);
 
-    // 紧贴船底的起伏浪峰亮脊 + 浪谷接触暗影（垂钓态仅在船身下方轻柔过渡，绝不切出硬黑带！）
-    if (pix.x >= minX - 6.0 && pix.x <= maxX + 6.0) {
-      if (dwWave >= -1.0 && dwWave <= 1.2) {
-        float foam = step(0.32, hash12(vec2(floor((pix.x + uWorldX * 0.75 + uTime * 12.0) / 2.0), floor(dwWave))));
-        vec3 crestTint = mix(mix(uSkyLow, uWaterFar * 1.4, 0.5), uCrestCol, 0.65);
-        col = mix(col, crestTint, foam * (dwWave < 0.4 ? 0.78 : 0.40) * (1.0 - uDive * 0.35));
-      } else if (dwWave > 1.2 && dwWave <= 3.0 && uDive < 0.5) {
-        col *= 0.78;
-      }
+    // 8a. 船首切水浪肩 + 沿舷向后飞逝的稀疏细碎流水沫（绝不画通体等长硬白线或黑胶带！）
+    if (alongN >= -0.08 && alongN <= 1.06 && uDive < 0.78) {
+      float flow = alongX - uWorldX * 1.15 - uTime * 22.0;
+      float segF = fract(flow / 6.0);
+      float segH = hash12(vec2(floor(flow / 6.0), floor(dwWave) * 3.1 + 5.7));
+      // 船首前 24% 激起较明显的破水白浪肩，向船腹后方迅速收细为稀疏向后疾逝的 1px 碎沫
+      float bowBoost = exp(-max(0.0, alongN) * 4.8);
+      // 船首浪肩微微向外下展开 1-3px，沿舷则紧贴水线 0..1px
+      float waveY = mix(0.0, 1.4 * sat(alongN * 4.0), bowBoost);
+      float band = step(abs(dwWave - waveY), bowBoost > 0.35 ? 1.1 : 0.65);
+      float dash = step(0.18, segF) * step(segF, mix(0.55, 0.88, bowBoost));
+      float sparse = step(mix(0.62, 0.24, bowBoost), segH);
+      float hullFoam = band * dash * sparse * (0.38 + 0.50 * bowBoost) * (1.0 - uDive * 0.5);
+      col = mix(col, foamCol, hullFoam);
     }
 
-    // 船首真实重力抛物线破浪水珠（5 颗相位错开的水滴粒子向前扬起、随相对水流向后弧落入水！）
+    // 8b. 船首真实重力抛物线破浪水珠（5 颗相位错开的水滴粒子向前扬起、随相对水流向后弧落入水！）
     if (uDive < 0.75) {
       float sprayFade = 1.0 - uDive;
       vec2 ip = floor(pix);
       float bowFloorX = floor(bowX);
       float bowWaterY = floor(waterlineY);
-      // 船首贴水激浪白沫
-      float dBow = abs(ip.x - bowFloorX);
-      if (dBow <= 5.0 && dwWave >= -2.0 && dwWave <= 1.0) {
-        float foam = step(0.45, hash12(vec2(ip.x + floor(uTime * 10.0), ip.y * 3.1)));
-        col = mix(col, mix(uCrestCol, vec3(0.95, 0.98, 1.0), 0.45), foam * 0.85 * sprayFade);
-      }
-      // 5 颗抛物线飞溅水珠（1-2px 离散整数像素）
       for (int i = 0; i < 5; i++) {
         float fi = float(i);
-        float cyc = 0.74 + fi * 0.09;
+        float cyc = 0.72 + fi * 0.09;
         float p = fract((uTime + fi * 0.37) / cyc);
         float hPeak = 4.5 + mod(fi * 2.3, 4.5);
         float fwd = 3.5 + mod(fi * 1.9, 4.0);
-        // 向前上方劈出，随后被迎面海流带向船尾方向抛物线回落
-        float px = bowFloorX + floor((-uBoatFlip) * (fwd * p - (9.5 + fi * 1.6) * p * p) + 0.5);
+        float px = bowFloorX + floor((-uBoatFlip) * (fwd * p - (10.5 + fi * 1.6) * p * p) + 0.5);
         float py = bowWaterY - floor(4.0 * p * (1.0 - p) * hPeak + 0.5);
         if (p < 0.88 && abs(ip.x - px) < 0.6 && abs(ip.y - py) < 0.6) {
           col = mix(col, vec3(0.96, 0.99, 1.0), (1.0 - p * 0.5) * 0.92 * sprayFade);
@@ -908,26 +924,26 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
       }
     }
 
-    // 船尾扩散型双股 V 形白沫尾流（持续向后拉长、变宽、逐段断散淡出，强力传达航行速度！）
+    // 8c. 船尾扩散型双股 V 形白沫尾流（自然衔接船尾吃水点，随航速向后拉长变宽、断散淡出）
     float behind = (pix.x - sternX) * uBoatFlip;
-    if (behind > -2.0 && behind < 108.0 && uDive < 0.75) {
-      float bNorm = sat(behind / 108.0);
-      float vSpread = 1.6 + behind * 0.145;
-      float wakeFlow = behind - uWorldX * 0.92 - uTime * 16.0;
-      float segW = mix(3.0, 9.0, bNorm);
+    if (behind > -4.0 && behind < 112.0 && uDive < 0.75) {
+      float bPos = max(0.0, behind);
+      float bNorm = sat(bPos / 112.0);
+      float vSpread = 1.2 + bPos * 0.145;
+      float wakeFlow = bPos - uWorldX * 1.15 - uTime * 22.0;
+      float segW = mix(3.5, 9.5, bNorm);
       float segId = floor(wakeFlow / segW);
       float segF = fract(wakeFlow / segW);
-      float dash = step(0.14, segF) * step(segF, mix(0.88, 0.52, bNorm));
+      float dash = step(0.14, segF) * step(segF, mix(0.86, 0.50, bNorm));
       float nUpper = hash12(vec2(segId, 4.3));
       float nLower = hash12(vec2(segId + 17.0, 9.1));
       float nMid = hash12(vec2(floor(wakeFlow / 4.0), floor(dwWave) * 2.7));
-      // 上股贴水线尾浪 + 下股扩散尾浪 + 中心渐淡碎沫
-      float upperArm = step(abs(dwWave + 0.2 - vSpread * 0.16), 0.9) * step(0.28 + bNorm * 0.42, nUpper) * dash;
-      float lowerArm = step(abs(dwWave - vSpread * 0.82), 1.1) * step(0.24 + bNorm * 0.45, nLower) * dash;
-      float innerFoam = step(0.0, dwWave) * step(dwWave, vSpread * 0.82) * step(0.68 + bNorm * 0.24, nMid);
-      float wakeAlpha = max(max(upperArm * 0.72, lowerArm * 0.86), innerFoam * 0.42) * pow(1.0 - bNorm, 1.15) * (1.0 - uDive);
-      vec3 wakeCol = mix(uCrestCol, vec3(0.92, 0.97, 1.0), 0.35);
-      col = mix(col, wakeCol, wakeAlpha);
+      float upperArm = step(abs(dwWave + 0.1 - vSpread * 0.15), 0.85) * step(0.28 + bNorm * 0.42, nUpper) * dash;
+      float lowerArm = step(abs(dwWave - vSpread * 0.82), 1.05) * step(0.24 + bNorm * 0.45, nLower) * dash;
+      float innerFoam = step(0.0, dwWave) * step(dwWave, vSpread * 0.82) * step(0.70 + bNorm * 0.22, nMid);
+      float joinFade = smoothstep(-4.0, 2.0, behind);
+      float wakeAlpha = max(max(upperArm * 0.68, lowerArm * 0.84), innerFoam * 0.38) * pow(1.0 - bNorm, 1.15) * joinFade * (1.0 - uDive);
+      col = mix(col, foamCol, wakeAlpha);
     }
   }
 
