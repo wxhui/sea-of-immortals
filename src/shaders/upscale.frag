@@ -11,6 +11,7 @@ uniform vec2 uRes;           // 屏幕物理分辨率
 uniform vec4 uSunHalo;       // xy: 日月屏幕 UV(top=0), z: 半径, w: 强度
 uniform vec3 uSunHaloCol;    // 日月光晕色
 uniform vec4 uFireHalo;      // xy: 船灯屏幕 UV(top=0), z: 半径, w: 强度
+uniform vec3 uFireHaloCol;   // 槎首灵灯光晕色（随灵灯品阶实时蜕变）
 
 out vec4 frag;
 
@@ -45,7 +46,7 @@ void main() {
     float d = length(df);
     float r = max(0.02, uFireHalo.z);
     float g = exp(-d / (r * 1.1)) * 0.34 + exp(-d / (r * 3.0)) * 0.14;
-    col += vec3(1.0, 0.52, 0.16) * g * uFireHalo.w;
+    col += uFireHaloCol * g * uFireHalo.w;
   }
 
   frag = vec4(clamp(col, 0.0, 1.0), 1.0);

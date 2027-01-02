@@ -27,6 +27,7 @@ const app = {
   pose: 1, // 0迎风立 1盘坐吐纳 2拔剑演武(12帧连招) 3水上垂钓(8帧甩竿提竿)
   dive: 0, // 保持水面实景（不再切去海底剖面）
   freezeFrame: null, // 调试定帧用
+  debugTier: null, // 调试品阶视觉联动用 (0..4)
   swordClock: 0,
   wind: 0.9,
   flash: 0,
@@ -333,6 +334,13 @@ function tick(ms) {
   const seaBackDepth = 22
   const boatY = Math.round(horizonPx + seaBackDepth - boatH * 0.5 + 3 + Math.round(app.bobY) + landBumpY)
 
+  const g = GameState.S && GameState.S.gear ? GameState.S.gear : null
+  const gearVis = app.debugTier !== null
+    ? [app.debugTier, app.debugTier, app.debugTier, app.debugTier]
+    : g
+      ? [g.sword.tier || 0, g.lamp.tier || 0, g.art.tier || 0, g.hat.tier || 0]
+      : [0, 0, 0, 0]
+
   StormGL.render({
     logW,
     logH,
@@ -354,6 +362,7 @@ function tick(ms) {
     pose: heroFrame,
     dive: app.dive,
     omen,
+    gearVis,
     theme: app.theme,
   })
 
@@ -383,6 +392,9 @@ async function boot() {
   if (qs.get('freeze') === '1') app.freezeCycle = true
   if (qs.get('frame') !== null) {
     app.freezeFrame = Math.max(0, Math.min(25, parseInt(qs.get('frame'), 10) || 0))
+  }
+  if (qs.get('tier') !== null) {
+    app.debugTier = Math.max(0, Math.min(4, parseInt(qs.get('tier'), 10) || 0))
   }
   if (qs.get('pose') && qs.get('pose') in POSE_MAP) {
     const p = POSE_MAP[qs.get('pose')]

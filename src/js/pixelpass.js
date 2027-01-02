@@ -9,7 +9,7 @@ function createPixelPass(gl, compile) {
   gl.linkProgram(pg)
   if (!gl.getProgramParameter(pg, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pg))
   const U = {}
-  for (const n of ['uArt', 'uArtSize', 'uTexSize', 'uOffset', 'uScale', 'uRes', 'uSunHalo', 'uSunHaloCol', 'uFireHalo']) {
+  for (const n of ['uArt', 'uArtSize', 'uTexSize', 'uOffset', 'uScale', 'uRes', 'uSunHalo', 'uSunHaloCol', 'uFireHalo', 'uFireHaloCol']) {
     U[n] = gl.getUniformLocation(pg, n)
   }
 
@@ -71,6 +71,8 @@ function createPixelPass(gl, compile) {
       gl.uniform4f(U.uSunHalo, halo.sunX, halo.sunY, halo.sunR, halo.sunAmt)
       gl.uniform3f(U.uSunHaloCol, halo.sunCol[0], halo.sunCol[1], halo.sunCol[2])
       gl.uniform4f(U.uFireHalo, halo.fireX, halo.fireY, halo.fireR, halo.fireAmt)
+      const fc = halo.fireCol || [1.0, 0.52, 0.16]
+      if (U.uFireHaloCol) gl.uniform3f(U.uFireHaloCol, fc[0], fc[1], fc[2])
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }

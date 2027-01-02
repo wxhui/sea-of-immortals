@@ -127,6 +127,8 @@ const StormGL = (() => {
     gl.uniform1f(U.uDive, p.dive || 0)
     const om = p.omen || [0, 0, 0, 0]
     if (U.uOmen) gl.uniform4f(U.uOmen, om[0], om[1], om[2], om[3])
+    const gv = p.gearVis || [0, 0, 0, 0]
+    if (U.uGearVis) gl.uniform4f(U.uGearVis, gv[0], gv[1], gv[2], gv[3])
 
     const th = p.theme
     v3('uSkyTop', th.skyTop)
@@ -153,6 +155,15 @@ const StormGL = (() => {
     const flicker = 0.90 + 0.10 * Math.sin(p.time * 12.0)
     const sunHaloCol = th.isMoon > 0.5 ? [0.46, 0.68, 0.96] : th.sunCol
     const sunHaloAmt = th.sunSize > 0.002 ? (th.isMoon > 0.5 ? 0.55 : 0.42 * (0.4 + 0.6 * (th.sunGlow || 0))) : 0
+    const lampTier = Math.round(gv[1] || 0)
+    const FIRE_COLS = [
+      [1.0, 0.52, 0.16],
+      [0.46, 0.94, 0.66],
+      [0.36, 0.74, 1.0],
+      [0.84, 0.44, 1.0],
+      [1.0, 0.84, 0.34],
+    ]
+    const fireCol = FIRE_COLS[Math.max(0, Math.min(4, lampTier))]
     pass.present(L, cv.width, cv.height, {
       sunX: th.sunPos[0],
       sunY: th.sunPos[1],
@@ -161,8 +172,9 @@ const StormGL = (() => {
       sunCol: sunHaloCol,
       fireX,
       fireY,
-      fireR: 0.045,
-      fireAmt: th.lamp * flicker * 0.72,
+      fireR: 0.045 + lampTier * 0.008,
+      fireAmt: th.lamp * flicker * (0.72 + lampTier * 0.06),
+      fireCol,
     })
   }
 

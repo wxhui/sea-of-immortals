@@ -19,11 +19,11 @@ const GameData = (() => {
 
   const SLOTS = [
     { key: 'sword', label: '佩剑', main: 'atk', names: ['百炼铁剑', '寒潭青锋', '惊蛰古剑', '太乙灵剑', '沧溟斩蛟剑'] },
-    { key: 'hat', label: '斗笠', main: 'dodge', names: ['青竹旧笠', '避风蓑笠', '玄雾斗笠', '观星云笠', '问道仙笠'] },
-    { key: 'robe', label: '道袍', main: 'hp', names: ['素白布袍', '玄墨剑氅', '踏浪青衫', '太阴法衣', '星河羽袍'] },
+    { key: 'hat', label: '聚灵鱼篓', main: 'dodge', names: ['粗编竹篓', '紫竹符笱', '玄玉水钵', '聚灵玉匣', '纳海仙葫芦'] },
+    { key: 'robe', label: '浪客袍', main: 'hp', names: ['风霜布袍', '玄墨剑氅', '踏浪青衫', '太阴法衣', '星河羽袍'] },
     { key: 'art', label: '功法', main: 'counter', names: ['龟息残卷', '长春功残本', '听海吐纳诀', '太乙长春诀', '沧溟问道经'] },
     { key: 'rod', label: '引灵竿', main: 'crit', names: ['老竹钓竿', '青玉引灵竿', '寒铁灵丝竿', '雷击沉木竿', '钓鲲仙竿'] },
-    { key: 'lamp', label: '船首灯', main: 'hp', names: ['旧铁炭灯', '长明渔火', '苍白破雾灯', '幽蓝辟邪灯', '紫金仙灯'] },
+    { key: 'lamp', label: '槎首灵灯', main: 'hp', names: ['旧纸渔灯', '碧玉青灯', '冰魄幽蓝灯', '太阴玄紫灯', '鎏金仙火灯'] },
   ]
 
   const POEMS = {

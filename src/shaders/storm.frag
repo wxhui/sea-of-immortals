@@ -27,6 +27,7 @@ uniform float uWind;           // 实时风力 + 阵风 (0.2..1.4)
 uniform float uPose;           // 0=立, 1=坐, 2=卧, 3=钓
 uniform float uDive;           // 0=常态天海, 1=垂钓下摇海底剖面
 uniform vec4 uOmen;            // x:先兆压暗/水雾, y:慢速破雾抬升(0..1), z:淡金双瞳(0..1), w:滞后巨浪(0..1)
+uniform vec4 uGearVis;         // x:佩剑品阶, y:槎首灵灯品阶, z:功法品阶, w:鱼篓/护舟品阶 (0..4)
 
 // 六大天象实时插值光色参数
 uniform vec3 uSkyTop;
@@ -95,6 +96,24 @@ float fbm(vec2 p) {
   return sum;
 }
 
+// 槎首灵灯品阶光色（0凡暖橙 -> 1灵碧青 -> 2玄冰蓝 -> 3仙玄紫 -> 4神鎏金）
+vec3 lampTierCol(float lv) {
+  if (lv > 3.5) return vec3(1.18, 0.94, 0.36);
+  if (lv > 2.5) return vec3(0.86, 0.44, 1.08);
+  if (lv > 1.5) return vec3(0.36, 0.74, 1.15);
+  if (lv > 0.5) return vec3(0.48, 0.96, 0.68);
+  return vec3(1.05, 0.52, 0.17);
+}
+
+// 佩剑品阶剑光色（0凡寒白 -> 1灵青锋 -> 2玄寒雷 -> 3仙紫霄 -> 4神鎏金）
+vec3 swordTierCol(float lv) {
+  if (lv > 3.5) return vec3(1.0, 0.88, 0.44);
+  if (lv > 2.5) return vec3(0.86, 0.62, 1.0);
+  if (lv > 1.5) return vec3(0.52, 0.84, 1.0);
+  if (lv > 0.5) return vec3(0.56, 0.98, 0.78);
+  return vec3(0.86, 0.95, 1.0);
+}
+
 vec2 worldToBoatUV(vec2 p) {
   vec2 d = p - uBoatRect.xy;
   float c = cos(-uBoatPitch), s = sin(-uBoatPitch);
@@ -144,15 +163,16 @@ vec3 applySurfaceLighting(vec3 alb, vec3 nrm, vec2 p, vec2 buv, vec2 fireP, floa
     }
   }
 
-  // 2. 夜间船首孤灯 5 档干净阶梯衰减（无远处点状噪点，自然融入夜影）
+  // 2. 夜间槎首灵灯 5 档干净阶梯衰减（光色与照亮半径随灵灯品阶同步蜕变！）
   float lamp = uEnvA.x;
   if (lamp > 0.01) {
     vec2 dFire = fireP - p;
     float distFire = length(dFire);
-    float rawAtt = 1.0 / (1.0 + pow(distFire / 26.0, 2.05));
+    float lampRadius = 26.0 + uGearVis.y * 4.5;
+    float rawAtt = 1.0 / (1.0 + pow(distFire / lampRadius, 2.05));
     float fireTier = rawAtt < 0.12 ? 0.0 : floor(rawAtt * 5.0 + 0.5) / 5.0;
     float ndlFire = step(0.12, dot(nrm, normalize(vec3(dFire, 18.0)))) * 0.45 + 0.55;
-    light += vec3(2.25, 1.12, 0.36) * fireTier * ndlFire * flicker * lamp;
+    light += lampTierCol(uGearVis.y) * 2.15 * fireTier * ndlFire * flicker * lamp;
   }
 
   // 3. 雷霆双闪
@@ -184,20 +204,21 @@ vec4 shadeBoat(vec2 p, vec2 fireP, float flicker) {
 
   vec3 lit = applySurfaceLighting(alb.rgb, nrm, p, sampleUV, fireP, flicker, 0.0);
 
-  // 夜间点亮槎首枯枝纸灯暖核
+  // 夜间点亮槎首枯枝纸灯暖核（随灵灯品阶实时变色）
   float lamp = uEnvA.x;
   if (lamp > 0.02) {
     vec3 emi = texture(uEmissive, snapBuv).rgb;
+    vec3 lCol = lampTierCol(uGearVis.y);
     float onlyBowLamp = step(sampleUV.x, 0.18) * lamp;
-    lit += emi * onlyBowLamp * vec3(1.85, 1.38, 0.85) * (0.85 + 0.20 * flicker);
+    lit += emi * onlyBowLamp * (lCol * 1.85) * (0.85 + 0.20 * flicker);
 
     float fStep = floor(uTime * 8.0);
     float fJit = (hash12(vec2(fStep, 3.1)) - 0.5) * 0.8;
     vec2 fOff = floor(p) - floor(fireP + vec2(fJit, 0.0));
     float flameDist = length(fOff * vec2(1.2, 0.9));
     if (flameDist < 1.8) {
-      lit = mix(lit, vec3(1.95, 1.15, 0.34), 0.72 * lamp);
-      if (flameDist < 0.9) lit = vec3(2.35, 1.98, 1.18);
+      lit = mix(lit, lCol * 1.95, 0.72 * lamp);
+      if (flameDist < 0.9) lit = mix(lCol * 2.1, vec3(2.4, 2.35, 2.2), 0.55);
     }
   }
   return vec4(lit, 1.0);
@@ -263,10 +284,11 @@ vec4 shadeTaoist(vec2 p, vec2 fireP, float flicker, out vec2 rodBaseWorld, out v
 
   vec3 lit = applySurfaceLighting(alb.rgb, nrm, p, buv, fireP, flicker, 0.0);
 
-  // 打坐吐纳微弱灵气微光
-  if (frameIdx <= 2 && (uEnvB.x > 0.3 || uSunGlow > 0.3)) {
-    float aura = step(0.18, 0.36 - length(cellUV - vec2(0.5, 0.72))) * (0.5 + 0.5 * sin(uTime * 1.8));
-    lit += vec3(0.24, 0.54, 0.66) * aura * 0.16;
+  // 打坐吐纳灵气微光（随功法品阶显色增强）
+  if (frameIdx <= 2 && (uEnvB.x > 0.2 || uSunGlow > 0.2 || uGearVis.z > 0.5)) {
+    float aura = step(0.18, 0.36 - length(cellUV - vec2(0.5, 0.72))) * (0.5 + 0.5 * sin(uTime * 2.1));
+    vec3 qiCol = swordTierCol(uGearVis.z);
+    lit += qiCol * aura * (0.16 + 0.07 * uGearVis.z);
   }
   return vec4(lit, 1.0);
 }
@@ -283,27 +305,25 @@ vec4 shadeVessel(vec2 p, vec2 fireP, float flicker, bool drawLine) {
 
   int frameIdx = clamp(int(floor(uPose + 0.5)), 0, 25);
 
-  // 演武剑光弧（横斩 16-17 / 挑剑 19 / 凌空重劈 22，纯像素硬边寒芒！）
+  // 演武剑光弧（横斩 16-17 / 挑剑 19 / 凌空重劈 22，颜色与锋芒宽度随佩剑品阶实时蜕变！）
   if (drawLine && (frameIdx == 16 || frameIdx == 17 || frameIdx == 19 || frameIdx == 22)) {
     vec2 rel = ip - rodBase;
     rel.x *= (-uBoatFlip);
+    float arcW = 1.05 + min(0.55, uGearVis.x * 0.14);
     float arcHit = 0.0;
     if (frameIdx == 16 || frameIdx == 17) {
-      // 横斩平弧
       float r = length((rel - vec2(6.0, -13.0)) * vec2(0.65, 1.55));
-      arcHit = step(abs(r - 12.0), 1.05) * step(2.0, rel.x);
+      arcHit = step(abs(r - 12.0), arcW) * step(2.0, rel.x);
     } else if (frameIdx == 19) {
-      // 斜挑上撩弧
       float r = length((rel - vec2(4.0, -16.0)) * vec2(0.85, 0.85));
-      arcHit = step(abs(r - 13.0), 1.05) * step(0.0, rel.x) * step(rel.y, -8.0);
+      arcHit = step(abs(r - 13.0), arcW) * step(0.0, rel.x) * step(rel.y, -8.0);
     } else if (frameIdx == 22) {
-      // 凌空重劈纵弧
       float r = length((rel - vec2(7.0, -18.0)) * vec2(1.15, 0.72));
-      arcHit = step(abs(r - 14.0), 1.15) * step(3.0, rel.x);
+      arcHit = step(abs(r - 14.0), arcW + 0.15) * step(3.0, rel.x);
     }
     if (arcHit > 0.5) {
-      vec3 slashCol = mix(vec3(0.78, 0.94, 1.0), vec3(1.0, 0.96, 0.84), uSunGlow);
-      outCol = mix(outCol, vec4(slashCol, 1.0), 0.82 * (1.0 - taoist.a * 0.6));
+      vec3 slashCol = mix(swordTierCol(uGearVis.x), vec3(1.0, 0.98, 0.90), 0.18 * uSunGlow);
+      outCol = mix(outCol, vec4(slashCol, 1.0), 0.88 * (1.0 - taoist.a * 0.55));
     }
   }
 
@@ -918,19 +938,52 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
     waterCol = mix(waterCol, waterCol * 0.76, darkTrough * 0.68 * waveVis);
     waterCol = mix(waterCol, mix(waterCol, uCrestCol, 0.34), waveSpark * 0.62 * waveVis);
 
-    // 3b. 近中景高速掠过的稀疏修长浪脊线（供人眼追踪的清晰航速参照物，瞬间拉满行进感！）
+    // 3b. 近中景斜向透视滚涌浪脊（引入 wd*0.55 斜向透视，告别纯水平横条错觉，瞬间拉满迎浪疾行感！）
     if (dn > 0.14) {
       float swellBand = floor(wd / 3.0);
-      float swellSpd = uWorldX * (0.45 + 1.85 * zCurve) + uTime * (6.0 + 22.0 * zCurve);
-      float cellW = mix(34.0, 74.0, zScale);
-      float sx = (pix.x + swellSpd + hash12(vec2(swellBand, 19.7)) * 120.0);
+      float swellSpd = uWorldX * (0.55 + 2.15 * zCurve) + uTime * (7.5 + 26.0 * zCurve);
+      float cellW = mix(30.0, 68.0, zScale);
+      float slant = wd * 0.55 * (-uBoatFlip);
+      float sx = (pix.x + slant + swellSpd + hash12(vec2(swellBand, 19.7)) * 120.0);
       float cid = floor(sx / cellW);
       float cf = fract(sx / cellW);
       float pick = hash12(vec2(cid, swellBand * 3.7 + 1.3));
       float rowInBand = mod(floor(wd), 3.0);
-      // 仅 ~16% 稀疏出现 1px 细长连贯亮浪线（中间略厚、两端渐细），不杂乱且高速稳定向左掠过
-      float streak = step(0.84, pick) * step(0.18, cf) * step(cf, 0.58) * step(rowInBand, 0.5);
-      waterCol = mix(waterCol, mix(waterCol, uCrestCol, 0.54), streak * smoothstep(0.14, 0.45, dn) * 0.72);
+      float streak = step(0.80, pick) * step(0.16, cf) * step(cf, 0.62) * step(rowInBand, 0.5);
+      waterCol = mix(waterCol, mix(waterCol, uCrestCol, 0.58), streak * smoothstep(0.14, 0.42, dn) * 0.78);
+    }
+
+    // 3c. 中远景露海孤礁 / 沉碑参照物（以 0.42x 船速稳定向左划过，带 1px 碎白浪脚，赋予清晰空间位移感！）
+    if (dn > 0.04 && dn < 0.22) {
+      float rockWorld = pix.x + uWorldX * 0.42 + uTime * 3.8;
+      float rockCell = floor(rockWorld / 260.0);
+      float rockLocal = fract(rockWorld / 260.0) * 260.0 - 130.0;
+      float rockSeed = hash12(vec2(rockCell, 41.3));
+      if (rockSeed > 0.45 && abs(rockLocal) < 12.0) {
+        float rockBaseY = effHorizonPx + 7.0 + floor(rockSeed * 8.0);
+        float rx = abs(rockLocal) / (5.5 + fract(rockSeed * 7.3) * 4.5);
+        float rockH = (1.0 - rx * rx) * (4.5 + fract(rockSeed * 13.1) * 4.0);
+        if (pix.y <= rockBaseY && pix.y >= rockBaseY - rockH) {
+          vec3 rockCol = mix(uWaterFar * 0.42, uSkyLow * 0.55, 0.35);
+          waterCol = mix(waterCol, rockCol, 0.85);
+        } else if (abs(pix.y - rockBaseY) < 1.0 && abs(rockLocal) < 8.5) {
+          float foamBeat = step(0.35, hash12(vec2(floor(pix.x), floor(uTime * 4.0))));
+          waterCol = mix(waterCol, uCrestCol, 0.65 * foamBeat);
+        }
+      }
+    }
+
+    // 3d. 近景高速掠过的漂浮浪沫带（2.1x 航速飞逝，强视觉速度锚点）
+    if (dn > 0.56) {
+      float fSpd = uWorldX * 2.15 + uTime * 34.0;
+      float fRow = floor(wd / 5.0);
+      float fx = pix.x + fSpd + hash12(vec2(fRow, 63.1)) * 180.0;
+      float fCell = floor(fx / 110.0);
+      float fLoc = fract(fx / 110.0);
+      float fPick = hash12(vec2(fCell, fRow * 4.9));
+      if (fPick > 0.72 && fLoc > 0.25 && fLoc < 0.34 && mod(floor(wd), 5.0) < 1.0) {
+        waterCol = mix(waterCol, mix(uCrestCol, vec3(0.95, 0.99, 1.0), 0.35), 0.52 * smoothstep(0.56, 0.78, dn));
+      }
     }
 
     // 4. 倒梯形透视日/月波光水路（从海平线正下方起笔：远端窄密星点 -> 近端宽大水波光斑！）
@@ -949,14 +1002,14 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
       waterCol = mix(waterCol, glintCol, sat(farShimmer + glint * mix(0.85, 0.74, dn)));
     }
 
-    // 5. 夜间船首暖橙孤灯水平短横波光倒影
+    // 5. 夜间槎首灵灯水平短横波光倒影（随灵灯品阶实时换色）
     if (lamp > 0.01 && pix.y >= waterlineY - 1.0) {
       float dxLamp = abs(pix.x - fireP.x);
-      float lampW = mix(8.0, 22.0, dn);
+      float lampW = mix(8.0, 22.0 + uGearVis.y * 3.0, dn);
       float inLamp = exp(-dxLamp * dxLamp / max(16.0, lampW * lampW)) * exp(-dn * 2.0);
       float lHash = hash12(vec2(floor((pix.x + speedX * 0.4) / 4.0), rowId * 2.3 + floor(uTime * 5.0) * 0.19));
       float lampDash = step(1.0 - inLamp * 0.88, lHash) * lamp * flicker;
-      waterCol = mix(waterCol, vec3(1.05, 0.56, 0.18), lampDash * 0.85);
+      waterCol = mix(waterCol, lampTierCol(uGearVis.y), lampDash * 0.85);
     }
 
     // 6. 水上垂钓浮漂像素同心涟漪
@@ -998,20 +1051,29 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
     float dwWave = pix.y - waterlineY; // 0 = 微浪吃水线
     vec3 foamCol = mix(uCrestCol, vec3(0.93, 0.97, 1.0), 0.42);
 
-    // 8a. 船首切水浪肩 + 沿舷向后飞逝的稀疏细碎流水沫（异象巨浪传导时水花自然加密！）
-    if (alongN >= -0.08 && alongN <= 1.06 && uDive < 0.78) {
+    // 8a. 槎首周期性「拍舷白浪涌」+ 沿舷向后飞逝的碎沫（每 ~2.4 秒一朵 3-5px 翻卷白浪狠拍槎首！）
+    if (alongN >= -0.16 && alongN <= 1.08 && uDive < 0.78) {
       float swellBoost = uOmen.w * 0.26;
-      float flow = alongX - uWorldX * 1.15 - uTime * (22.0 + uOmen.w * 8.0);
+      float bowSurge = pow(0.5 + 0.5 * sin(uTime * 2.6 + uWorldX * 0.06), 2.6);
+      float flow = alongX - uWorldX * 1.25 - uTime * (24.0 + uOmen.w * 8.0);
       float segF = fract(flow / 6.0);
       float segH = hash12(vec2(floor(flow / 6.0), floor(dwWave) * 3.1 + 5.7));
-      // 船首前 24% 激起较明显的破水白浪肩，向船腹后方迅速收细为稀疏向后疾逝的 1px 碎沫
-      float bowBoost = exp(-max(0.0, alongN) * 4.8);
-      // 船首浪肩微微向外下展开 1-3px，沿舷则紧贴水线 0..1px
+      float bowBoost = exp(-max(0.0, alongN + 0.05) * 4.4);
       float waveY = mix(0.0, 1.4 * sat(alongN * 4.0), bowBoost);
-      float band = step(abs(dwWave - waveY), bowBoost > 0.35 ? 1.1 : 0.65);
-      float dash = step(0.18, segF) * step(segF, mix(0.55, 0.88, bowBoost));
-      float sparse = step(mix(0.62 - swellBoost, 0.24 - swellBoost * 0.5, bowBoost), segH);
-      float hullFoam = band * dash * sparse * (0.38 + 0.50 * bowBoost + swellBoost * 0.4) * (1.0 - uDive * 0.5);
+      float band = step(abs(dwWave - waveY), bowBoost > 0.35 ? 1.2 : 0.65);
+      float dash = step(0.16, segF) * step(segF, mix(0.55, 0.90, bowBoost));
+      float sparse = step(mix(0.60 - swellBoost, 0.20 - swellBoost * 0.5, bowBoost), segH);
+      float hullFoam = band * dash * sparse * (0.40 + 0.52 * bowBoost + swellBoost * 0.4) * (1.0 - uDive * 0.5);
+
+      // 槎首翻卷拍舷浪头（高 3-5px 的像素浪团，让航行撞浪感立体有体量！）
+      if (alongN >= -0.14 && alongN <= 0.16 && dwWave <= 1.5 && dwWave >= -(2.0 + 3.2 * bowSurge)) {
+        float bx = (alongN + 0.02) * 8.5;
+        float crestH = (1.0 - bx * bx) * (2.2 + 3.0 * bowSurge);
+        float bNoise = hash12(vec2(floor(pix.x), floor(pix.y) + floor(uTime * 7.0) * 3.1));
+        if (-dwWave <= crestH && bNoise > 0.26) {
+          hullFoam = max(hullFoam, 0.88 * (0.65 + 0.35 * bowSurge));
+        }
+      }
       col = mix(col, foamCol, hullFoam);
     }
 
@@ -1054,7 +1116,8 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
       float innerFoam = step(0.0, dwWave) * step(dwWave, vSpread * 0.82) * step(0.70 + bNorm * 0.22, nMid);
       float joinFade = smoothstep(-4.0, 2.0, behind);
       float wakeAlpha = max(max(upperArm * 0.68, lowerArm * 0.84), innerFoam * 0.38) * pow(1.0 - bNorm, 1.15) * joinFade * (1.0 - uDive);
-      col = mix(col, foamCol, wakeAlpha);
+      vec3 wakeCol = uGearVis.w > 1.5 ? mix(foamCol, swordTierCol(uGearVis.w), 0.36 * (1.0 - bNorm)) : foamCol;
+      col = mix(col, wakeCol, wakeAlpha);
     }
   }
 
