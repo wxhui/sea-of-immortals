@@ -6,6 +6,7 @@ const GamePlay = (() => {
     activePanel: null, // null | 'sky' | 'pose' | 'gear'
     castTimer: 0,
     bigPullTimer: 0,
+    pullAnimTimer: 0,
     lastHorizonN: 0.4,
     autoTimer: 0,
     qiAccum: 0,
@@ -102,9 +103,17 @@ const GamePlay = (() => {
       $('epiphanyOrb').classList.add('hidden')
       if (P.hooks) P.hooks.setPose(3)
       openPanel(null)
+    } else if (mode === 'sword') {
+      P.castTimer = 0
+      P.bigPullTimer = 0
+      P.pullAnimTimer = 0
+      hideLoot()
+      if (P.hooks) P.hooks.setPose(2)
+      openPanel(null)
     } else {
       P.castTimer = 0
       P.bigPullTimer = 0
+      P.pullAnimTimer = 0
       hideLoot()
       if (P.hooks) P.hooks.setPose(1)
     }
@@ -169,6 +178,7 @@ const GamePlay = (() => {
       return
     }
     deliverLoot(false)
+    P.pullAnimTimer = 0.55
   }
 
   function onCombatEnd(win, enemy) {
@@ -259,6 +269,10 @@ const GamePlay = (() => {
         SoundFX.click()
         const tab = btn.dataset.tab
         if (tab === 'cult') { setMode('cult'); openPanel('pose') }
+        else if (tab === 'sword') {
+          setMode('sword')
+          toast('拔剑演武，剑意随海风渐长', 1.8)
+        }
         else if (tab === 'fish') {
           if (P.mode !== 'fish') {
             setMode('fish')
@@ -280,7 +294,7 @@ const GamePlay = (() => {
       P.toastTimer -= dt
       if (P.toastTimer <= 0) $('toastMsg').classList.add('hidden')
     }
-    if (P.mode === 'cult' && !CombatFX.isActive()) {
+    if ((P.mode === 'cult' || P.mode === 'sword') && !CombatFX.isActive()) {
       P.qiAccum += dt * (2.2 + GameState.S.realm * 2.5)
       if (P.qiAccum >= 1) {
         const add = Math.floor(P.qiAccum)
@@ -307,6 +321,9 @@ const GamePlay = (() => {
         resolveCast()
       }
     }
+    if (P.pullAnimTimer > 0) {
+      P.pullAnimTimer = Math.max(0, P.pullAnimTimer - dt)
+    }
     if (P.bigPullTimer > 0) {
       P.bigPullTimer -= dt
       if (P.bigPullTimer <= 0) {
@@ -325,5 +342,16 @@ const GamePlay = (() => {
     if (P.mode === 'fish') startCast()
   }
 
-  return { bind, tick, setMode, setVertPoem, syncTopHud, onCanvasTap, isFishing: () => P.mode === 'fish' }
+  function getFishAnim() {
+    if (P.bigPullTimer > 0) return { phase: 'pull', t: 1 - P.bigPullTimer / 1.38 }
+    if (P.pullAnimTimer > 0) return { phase: 'pull', t: 1 - P.pullAnimTimer / 0.55 }
+    if (P.castTimer > 0) {
+      const elapsed = 0.92 - P.castTimer
+      if (elapsed < 0.44) return { phase: 'cast', t: elapsed / 0.44 }
+      return { phase: 'wait', t: 0 }
+    }
+    return { phase: 'wait', t: 0 }
+  }
+
+  return { bind, tick, setMode, setVertPoem, syncTopHud, onCanvasTap, getFishAnim, isFishing: () => P.mode === 'fish' }
 })()

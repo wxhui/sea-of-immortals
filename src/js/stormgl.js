@@ -147,9 +147,9 @@ const StormGL = (() => {
     gl.uniform1f(U.uSunGlow, th.sunGlow || 0)
 
     gl.drawArrays(gl.TRIANGLES, 0, 3)
-    // 计算高清光晕层的日月与船首灯屏幕坐标（无环带、无棋盘噪点）
-    const fireX = (p.boatX + (0.029 - 0.5) * p.boatW * p.boatFlip) / p.logW
-    const fireY = (p.boatY + (0.660 - 0.5) * p.boatH) / p.logH
+    // 计算高清光晕层的日月与槎首纸灯屏幕坐标（无环带、无棋盘噪点）
+    const fireX = (p.boatX + (0.0408 - 0.5) * p.boatW * p.boatFlip) / p.logW
+    const fireY = (p.boatY + (0.2645 - 0.5) * p.boatH) / p.logH
     const flicker = 0.90 + 0.10 * Math.sin(p.time * 12.0)
     const sunHaloCol = th.isMoon > 0.5 ? [0.46, 0.68, 0.96] : th.sunCol
     const sunHaloAmt = th.sunSize > 0.002 ? (th.isMoon > 0.5 ? 0.55 : 0.42 * (0.4 + 0.6 * (th.sunGlow || 0))) : 0

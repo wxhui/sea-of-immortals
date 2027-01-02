@@ -1,11 +1,11 @@
 // 沧溟寻仙 V2 主控：日月自右向左流转、动态风力与阵风、独立四态道士、双闪分形雷霆、竖横屏切换
 const $ = (id) => document.getElementById(id)
 const stageEl = $('stage')
-const BOAT_ASPECT = 84 / 144
-const BOAT_ART_W = 144 // 古舟原生美术像素宽度（1:1 绘制，不随运镜缩放）
+const BOAT_ASPECT = 31 / 96
+const BOAT_ART_W = 96 // 苍劲枯木根雕扁舟原生美术像素宽度（释放天海留白）
 const keys = Object.create(null)
-const POSE_NAMES = ['站立观海', '盘坐吐纳', '倚舷小憩', '孤舟垂钓']
-const POSE_MAP = { stand: 0, sit: 1, lie: 2, fish: 3 }
+const POSE_NAMES = ['迎风立姿', '盘坐吐纳', '拔剑演武', '水上垂钓']
+const POSE_MAP = { stand: 0, sit: 1, sword: 2, lie: 2, fish: 3 }
 const DAY_KEYS = new Set(['sunrise', 'sun', 'sunset'])
 
 const app = {
@@ -24,8 +24,10 @@ const app = {
   theme: Themes.clone('sunrise'),
   arcPhase: 0.14, // 0 右侧海面初升 -> 0.5 中天 -> 1.0 左侧海面西沉
   freezeCycle: false,
-  pose: 1, // 0立 1坐(默认海面修炼) 2卧 3钓
-  dive: 0, // 0=常态天海, 1=垂钓下摇海底剖面
+  pose: 1, // 0迎风立 1盘坐吐纳 2拔剑演武(12帧连招) 3水上垂钓(8帧甩竿提竿)
+  dive: 0, // 保持水面实景（不再切去海底剖面）
+  freezeFrame: null, // 调试定帧用
+  swordClock: 0,
   wind: 0.9,
   flash: 0,
   boltArc: 0,
@@ -205,12 +207,10 @@ function tick(ms) {
   if (Math.abs(app.vx) > 2.2) app.facing = app.vx < 0 ? 1 : -1
   app.worldX += app.vx * dt
 
-  // 垂钓姿态平滑下摇镜头展开沧溟海底剖面（常态海平线 58% 留出开阔远海纵深，垂钓下摇至 36%）
-  const diveTarget = app.pose === 3 ? 1 : 0
-  app.dive += (diveTarget - app.dive) * (1 - Math.exp(-dt * 3.2))
+  // 垂钓改水上实景甩竿提竿，不再下摇切去海底剖面
+  app.dive = 0
   const baseHorizonN = app.landscape ? 0.60 : 0.58
-  const diveHorizonN = app.landscape ? 0.44 : 0.36
-  const horizonN = baseHorizonN + (diveHorizonN - baseHorizonN) * app.dive
+  const horizonN = baseHorizonN
   const blendRate = 1 - Math.exp(-dt * 2.4)
 
   // 太阳 / 明月从右向左缓慢弧线运行（日出 → 烈日 → 日落自然无缝衔接；星夜明月亦自右缓移）
@@ -299,12 +299,39 @@ function tick(ms) {
   const logH = L.artH
   const horizonPx = Math.round(logH * horizonN)
 
+  // 计算 26 帧浪客动画精确帧号（0-2打坐 3-5迎风 6-13水上垂钓 14-25拔剑跳跃连招）
+  let heroFrame = 0
+  let landBumpY = 0
+  const isSwordActive = app.pose === 2 || CombatFX.isActive()
+  if (app.freezeFrame !== null) {
+    heroFrame = app.freezeFrame
+  } else if (isSwordActive) {
+    app.swordClock += dt * 9.2
+    const idx = Math.floor(app.swordClock) % 12
+    heroFrame = 14 + idx
+    if (idx === 9) landBumpY = 1 // 第 23 帧重踏落地，枯木舟联动微沉 1px
+  } else if (app.pose === 3) {
+    const fState = GamePlay.getFishAnim ? GamePlay.getFishAnim() : { phase: 'wait', t: 0 }
+    if (fState.phase === 'cast') {
+      heroFrame = 6 + Math.min(3, Math.floor(fState.t * 4))
+    } else if (fState.phase === 'pull') {
+      heroFrame = fState.t < 0.48 ? 12 : 13
+    } else {
+      heroFrame = Math.floor(app.t * 2.4) % 2 === 0 ? 10 : 11
+    }
+  } else if (app.pose === 0) {
+    const seq = [3, 4, 5, 4]
+    heroFrame = seq[Math.floor(app.t * 4.2) % 4]
+  } else {
+    const seq = [0, 1, 2, 1]
+    heroFrame = seq[Math.floor(app.t * 2.6) % 4]
+  }
+
   const boatW = BOAT_ART_W
   const boatH = boatW * BOAT_ASPECT
-  const boatX = Math.round(logW * (app.landscape ? (0.40 + app.cinematic * 0.03) : (0.46 - app.cinematic * 0.03)))
-  // 常态航行船坐进海面中景(远海下方 22px，露出辽阔远海水路)；垂钓下摇时平滑收拢为 0！
-  const seaBackDepth = Math.round(22 * (1 - app.dive))
-  const boatY = Math.round(horizonPx + seaBackDepth - boatH * 0.5 + 3 + Math.round(app.bobY))
+  const boatX = Math.round(logW * (app.landscape ? (0.40 + app.cinematic * 0.03) : (0.48 - app.cinematic * 0.03)))
+  const seaBackDepth = 22
+  const boatY = Math.round(horizonPx + seaBackDepth - boatH * 0.5 + 3 + Math.round(app.bobY) + landBumpY)
 
   StormGL.render({
     logW,
@@ -324,7 +351,7 @@ function tick(ms) {
     boltSeed: app.boltSeed,
     cinematic: app.cinematic,
     wind: app.wind,
-    pose: app.pose,
+    pose: heroFrame,
     dive: app.dive,
     omen,
     theme: app.theme,
@@ -354,11 +381,15 @@ async function boot() {
     app.theme.sunPos = Themes.sunArcPos(app.arcPhase, app.landscape ? 0.60 : 0.58)
   }
   if (qs.get('freeze') === '1') app.freezeCycle = true
+  if (qs.get('frame') !== null) {
+    app.freezeFrame = Math.max(0, Math.min(25, parseInt(qs.get('frame'), 10) || 0))
+  }
   if (qs.get('pose') && qs.get('pose') in POSE_MAP) {
     const p = POSE_MAP[qs.get('pose')]
     if (p === 3) {
       GamePlay.setMode('fish')
-      app.dive = 1
+    } else if (p === 2) {
+      GamePlay.setMode('sword')
     } else {
       GamePlay.setMode('cult')
       setPose(p)

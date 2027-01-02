@@ -5,8 +5,8 @@ precision highp float;
 uniform sampler2D uAlbedo;     // 300x201 空甲板精雕古舟
 uniform sampler2D uNormal;     // 300x201 古舟法线
 uniform sampler2D uEmissive;   // 300x201 古舟自发光遮罩
-uniform sampler2D uTaoistAlb;  // 128x32 独立道士四态精灵 (0立 1坐 2卧 3钓)
-uniform sampler2D uTaoistNrm;  // 128x32 道士法线
+uniform sampler2D uTaoistAlb;  // 1248x48 披发浪客 26 帧动作精灵表 (0-2坐 3-5立 6-13钓 14-25剑法)
+uniform sampler2D uTaoistNrm;  // 1248x48 浪客法线
 uniform sampler2D uKunAnim;    // 288x300 远处深渊巨鲲剪影 3 帧精灵表
 uniform sampler2D uTengshe;    // 216x162 远海腾蛇巨物 4 通道结构精灵 (R明暗 G脊背受光 B双瞳 A剪影)
 
@@ -167,50 +167,37 @@ vec3 applySurfaceLighting(vec3 alb, vec3 nrm, vec2 p, vec2 buv, vec2 fireP, floa
   return lit;
 }
 
-// 精雕动态古舟：硬木桅杆与横竹骨 100% 刚性挺拔，仅 8 格纯帆布心随风克制鼓腹与光影呼吸！
+// 苍劲枯木根雕扁舟（96x31 原生粗像素，100% 刚性清晰不扭曲）
 vec4 shadeBoat(vec2 p, vec2 fireP, float flicker) {
   vec2 buv = worldToBoatUV(p);
-  if (buv.x < -0.01 || buv.x > 1.01 || buv.y < -0.01 || buv.y > 1.01) return vec4(0.0);
   if (buv.x < 0.0 || buv.x > 1.0 || buv.y < 0.0 || buv.y > 1.0) return vec4(0.0);
 
-  // 读取像素级刚柔遮罩（桅杆与横竹骨严格为 0.0，绝不扭曲！）
-  float clothFlex = texture(uEmissive, buv).g * step(0.42, buv.x) * step(buv.y, 0.66);
-
-  // 粗像素网格下严禁亚像素 UV 偏移（彻底消除竖影/剪切扭曲），改用纯法线鼓腹呼吸表现海风吹拂！
-  float gustBreath = 0.55 + 0.45 * sin(uTime * (1.65 + uWind * 0.95) - buv.y * 2.4);
-  float microRipple = sin(uTime * (3.2 + uWind * 2.2) - buv.x * 8.0 + buv.y * 4.2);
   vec2 sampleUV = buv;
-
-  vec2 texDim = vec2(144.0, 84.0);
+  vec2 texDim = vec2(96.0, 31.0);
   vec2 snapBuv = (floor(sampleUV * texDim) + 0.5) / texDim;
   vec4 alb = texture(uAlbedo, snapBuv);
   if (alb.a < 0.5) return vec4(0.0);
 
   vec3 nrm = texture(uNormal, snapBuv).rgb * 2.0 - 1.0;
-  if (clothFlex > 0.01) {
-    float bulge = clothFlex * (0.18 + 0.28 * uWind) * gustBreath;
-    nrm.x -= bulge + clothFlex * microRipple * 0.10 * uWind;
-    nrm.y += clothFlex * cos(uTime * (1.65 + uWind * 0.95) - buv.y * 2.4) * 0.10 * uWind;
-  }
   nrm.x *= uBoatFlip;
   nrm = normalize(nrm);
 
-  vec3 lit = applySurfaceLighting(alb.rgb, nrm, p, sampleUV, fireP, flicker, clothFlex);
+  vec3 lit = applySurfaceLighting(alb.rgb, nrm, p, sampleUV, fireP, flicker, 0.0);
 
-  // 仅夜晚点亮船首炭盆热核与 4 帧离散像素跃动火苗 + 偶升火星
+  // 夜间点亮槎首枯枝纸灯暖核
   float lamp = uEnvA.x;
   if (lamp > 0.02) {
     vec3 emi = texture(uEmissive, snapBuv).rgb;
-    float onlyBowLamp = step(sampleUV.x, 0.10) * lamp;
-    lit += emi * onlyBowLamp * vec3(1.85, 1.45, 0.95) * (0.85 + 0.20 * flicker);
+    float onlyBowLamp = step(sampleUV.x, 0.18) * lamp;
+    lit += emi * onlyBowLamp * vec3(1.85, 1.38, 0.85) * (0.85 + 0.20 * flicker);
 
     float fStep = floor(uTime * 8.0);
-    float fJit = (hash12(vec2(fStep, 3.1)) - 0.5) * 1.2;
-    vec2 fOff = floor(p) - floor(fireP + vec2(fJit + 0.4 * uBoatFlip, -1.0));
-    float flameDist = length(fOff * vec2(1.25, 0.85));
-    if (flameDist < 2.4) {
-      lit = mix(lit, vec3(1.95, 1.08, 0.26), 0.90 * lamp);
-      if (flameDist < 1.2) lit = vec3(2.45, 2.08, 1.28);
+    float fJit = (hash12(vec2(fStep, 3.1)) - 0.5) * 0.8;
+    vec2 fOff = floor(p) - floor(fireP + vec2(fJit, 0.0));
+    float flameDist = length(fOff * vec2(1.2, 0.9));
+    if (flameDist < 1.8) {
+      lit = mix(lit, vec3(1.95, 1.15, 0.34), 0.72 * lamp);
+      if (flameDist < 0.9) lit = vec3(2.35, 1.98, 1.18);
     }
   }
   return vec4(lit, 1.0);
@@ -237,43 +224,36 @@ vec4 evalRibbon(vec2 p, vec2 anchorP, float lenPx, float baseW, float phaseOff, 
   return vec4(lit, 1.0);
 }
 
-// 1:1 同密度独立四态道士（128x32 精灵表，32x32 单格严格对齐 144x84 古舟像素！）
+// 1:1 同密度披发浪客 26 帧动作精灵（1248x48，48x48 单格严格对齐 96x31 枯木扁舟像素！）
 vec4 shadeTaoist(vec2 p, vec2 fireP, float flicker, out vec2 rodBaseWorld, out vec2 rodTipWorld, out vec2 scarfAnchorWorld) {
-  int poseIdx = int(floor(uPose + 0.5));
-  vec2 footBuv = poseIdx == 3 ? vec2(0.220, 0.812)
-               : poseIdx == 2 ? vec2(0.355, 0.822)
-               : poseIdx == 1 ? vec2(0.335, 0.820)
-               :                vec2(0.315, 0.812);
-  // 1:1 像素密度：32 美术像素 / 84 船高，32 美术像素 / 144 船宽
-  float cellH = 32.0 / 84.0;
-  float cellW = 32.0 / 144.0;
+  int frameIdx = clamp(int(floor(uPose + 0.5)), 0, 25);
+  bool isFish = (frameIdx >= 6 && frameIdx <= 13);
+  // 立于枯木扁舟中偏右平整甲板（垂钓时前移一步靠近槎首）
+  vec2 footBuv = isFish ? vec2(0.40, 0.72) : vec2(0.47, 0.72);
+  // 1:1 像素密度：48 美术像素 / 31 舟高，48 美术像素 / 96 舟宽
+  float cellH = 48.0 / 31.0;
+  float cellW = 48.0 / 96.0;
 
-  // 垂钓竹竿柄与竿梢（从竿柄向前上方伸出 11px 像素竹竿）
-  vec2 baseBuv = vec2(
-    footBuv.x + (0.375 - 0.5) * cellW,
-    footBuv.y - (0.96875 - 0.75) * cellH
-  );
-  rodBaseWorld = floor(boatUVToWorld(baseBuv));
-  rodTipWorld = rodBaseWorld + vec2(-uBoatFlip * 12.0, -5.0 + floor(sin(uTime * 2.0) * 0.8 + 0.5));
-
-  vec2 scarfCell = poseIdx == 0 ? vec2(0.56, 0.34)
-                 : poseIdx == 1 ? vec2(0.56, 0.52)
-                 : poseIdx == 3 ? vec2(0.58, 0.48)
-                 :                vec2(-1.0, -1.0);
-  scarfAnchorWorld = boatUVToWorld(vec2(
-    footBuv.x + (scarfCell.x - 0.5) * cellW,
-    footBuv.y - (0.96875 - scarfCell.y) * cellH
-  ));
+  // 水上垂钓竹竿尖端世界坐标（用于挂载细银丝鱼线）
+  vec2 tipOff = frameIdx == 8  ? vec2(11.0, -18.0)
+              : frameIdx == 9  ? vec2(14.0, -15.0)
+              : frameIdx == 12 ? vec2(10.0, -26.0)
+              : frameIdx == 13 ? vec2(-6.0, -34.0)
+              :                  vec2(11.0, -17.0);
+  vec2 footW = floor(boatUVToWorld(footBuv));
+  rodBaseWorld = footW;
+  rodTipWorld = footW + vec2(-uBoatFlip * tipOff.x, tipOff.y);
+  scarfAnchorWorld = footW;
 
   vec2 buv = worldToBoatUV(p);
   vec2 cellUV = vec2(
     (buv.x - footBuv.x) / cellW + 0.5,
-    0.96875 - (footBuv.y - buv.y) / cellH
+    0.9583 - (footBuv.y - buv.y) / cellH
   );
   if (cellUV.x < 0.0 || cellUV.x > 1.0 || cellUV.y < 0.0 || cellUV.y > 1.0) return vec4(0.0);
 
-  vec2 pxInCell = floor(cellUV * 32.0) + 0.5;
-  vec2 sheetUV = vec2((float(poseIdx) * 32.0 + pxInCell.x) / 128.0, pxInCell.y / 32.0);
+  vec2 pxInCell = floor(cellUV * 48.0) + 0.5;
+  vec2 sheetUV = vec2((float(frameIdx) * 48.0 + pxInCell.x) / 1248.0, pxInCell.y / 48.0);
   vec4 alb = texture(uTaoistAlb, sheetUV);
   if (alb.a < 0.5) return vec4(0.0);
 
@@ -283,61 +263,62 @@ vec4 shadeTaoist(vec2 p, vec2 fireP, float flicker, out vec2 rodBaseWorld, out v
 
   vec3 lit = applySurfaceLighting(alb.rgb, nrm, p, buv, fireP, flicker, 0.0);
 
-  if (poseIdx == 1 && (uEnvB.x > 0.3 || uSunGlow > 0.3)) {
-    float aura = step(0.18, 0.42 - length(cellUV - vec2(0.5, 0.65))) * (0.5 + 0.5 * sin(uTime * 1.8));
-    lit += vec3(0.22, 0.48, 0.58) * aura * 0.14;
+  // 打坐吐纳微弱灵气微光
+  if (frameIdx <= 2 && (uEnvB.x > 0.3 || uSunGlow > 0.3)) {
+    float aura = step(0.18, 0.36 - length(cellUV - vec2(0.5, 0.72))) * (0.5 + 0.5 * sin(uTime * 1.8));
+    lit += vec3(0.24, 0.54, 0.66) * aura * 0.16;
   }
   return vec4(lit, 1.0);
 }
 
-// 合成古舟 + 桅顶像素红带 + 1:1 道士 + 像素竹钓竿与硬边银丝鱼线
+// 合成苍劲枯木扁舟 + 26 帧披发浪客 + 水上垂钓银丝鱼线 + 演武剑光弧
 vec4 shadeVessel(vec2 p, vec2 fireP, float flicker, bool drawLine) {
   vec4 boat = shadeBoat(p, fireP, flicker);
   vec2 ip = floor(p);
+  vec4 outCol = boat;
 
-  // 1. 桅杆顶端迎风破浪的暗朱像素测风带（拉长迎风张力）
-  vec2 mastTopP = boatUVToWorld(vec2(0.5556, 0.012));
-  vec4 mastFlag = evalRibbon(p, mastTopP, floor(15.0 + 5.0 * uWind), 0.75, 0.4, vec3(0.74, 0.20, 0.14), fireP, flicker);
-  vec4 outCol = mix(boat, mastFlag, mastFlag.a * (1.0 - boat.a * 0.6));
-
-  // 1b. 船尾红灯笼底端 1px 滞后迎风微摆红穗（不动灯体，0 扭曲）
-  vec2 sternTasselP = boatUVToWorld(vec2(0.960, 0.705));
-  vec4 sternTassel = evalRibbon(p, sternTasselP, 3.0, 0.1, 1.35, vec3(0.72, 0.22, 0.16), fireP, flicker);
-  outCol = mix(outCol, sternTassel, sternTassel.a * (1.0 - boat.a));
-
-  // 2. 1:1 独立道士 + 斗笠后 1px 像素青灰飘带
   vec2 rodBase, rodTip, scarfAnchor;
   vec4 taoist = shadeTaoist(p, fireP, flicker, rodBase, rodTip, scarfAnchor);
-  int poseIdx = int(floor(uPose + 0.5));
-  if (poseIdx != 2) {
-    vec4 scarf = evalRibbon(p, scarfAnchor, floor(5.0 + 2.0 * uWind), 0.1, 2.1, vec3(0.32, 0.38, 0.44), fireP, flicker);
-    outCol = mix(outCol, scarf, scarf.a * (1.0 - taoist.a));
-  }
   outCol = mix(outCol, taoist, taoist.a);
 
-  // 3. 垂钓姿态：1px 像素竹钓竿 + 硬边像素鱼线
-  if (drawLine && poseIdx == 3) {
-    // 像素竹竿（从 rodBase 到 rodTip）
-    float dxR = (ip.x - rodBase.x) * (-uBoatFlip);
-    float lenR = abs(rodTip.x - rodBase.x);
-    if (dxR >= 0.0 && dxR <= lenR) {
-      float tR = dxR / max(1.0, lenR);
-      float rodY = floor(mix(rodBase.y, rodTip.y, tR) + 0.5);
-      if (abs(ip.y - rodY) < 0.6) {
-        vec3 rodCol = applySurfaceLighting(vec3(0.58, 0.44, 0.26), vec3(0.0, -0.5, 0.85), p, worldToBoatUV(p), fireP, flicker, 0.0);
-        outCol = vec4(rodCol, 1.0);
-      }
+  int frameIdx = clamp(int(floor(uPose + 0.5)), 0, 25);
+
+  // 演武剑光弧（横斩 16-17 / 挑剑 19 / 凌空重劈 22，纯像素硬边寒芒！）
+  if (drawLine && (frameIdx == 16 || frameIdx == 17 || frameIdx == 19 || frameIdx == 22)) {
+    vec2 rel = ip - rodBase;
+    rel.x *= (-uBoatFlip);
+    float arcHit = 0.0;
+    if (frameIdx == 16 || frameIdx == 17) {
+      // 横斩平弧
+      float r = length((rel - vec2(6.0, -13.0)) * vec2(0.65, 1.55));
+      arcHit = step(abs(r - 12.0), 1.05) * step(2.0, rel.x);
+    } else if (frameIdx == 19) {
+      // 斜挑上撩弧
+      float r = length((rel - vec2(4.0, -16.0)) * vec2(0.85, 0.85));
+      arcHit = step(abs(r - 13.0), 1.05) * step(0.0, rel.x) * step(rel.y, -8.0);
+    } else if (frameIdx == 22) {
+      // 凌空重劈纵弧
+      float r = length((rel - vec2(7.0, -18.0)) * vec2(1.15, 0.72));
+      arcHit = step(abs(r - 14.0), 1.15) * step(3.0, rel.x);
     }
-    // 硬边 1px 像素银丝鱼线
-    vec2 waterHit = floor(vec2(rodTip.x - uBoatFlip * (14.0 + sin(uTime * 1.4) * 1.5), uHorizonPx + 14.0));
+    if (arcHit > 0.5) {
+      vec3 slashCol = mix(vec3(0.78, 0.94, 1.0), vec3(1.0, 0.96, 0.84), uSunGlow);
+      outCol = mix(outCol, vec4(slashCol, 1.0), 0.82 * (1.0 - taoist.a * 0.6));
+    }
+  }
+
+  // 水上垂钓细银丝鱼线（挥竿落水至提竿阶段 9..12，绝不再切海底！）
+  if (drawLine && frameIdx >= 9 && frameIdx <= 12) {
+    vec2 waterHit = floor(vec2(rodTip.x - uBoatFlip * (24.0 + sin(uTime * 1.4) * 1.5), uHorizonPx + 24.0));
     if (ip.y >= rodTip.y && ip.y <= waterHit.y) {
       float t = sat((ip.y - rodTip.y) / max(1.0, waterHit.y - rodTip.y));
-      float sag = sin(t * 3.14159) * (2.0 + uWind * 2.5) * uBoatFlip;
+      float tension = frameIdx == 12 ? 0.35 : (2.2 + uWind * 2.2);
+      float sag = sin(t * 3.14159) * tension * uBoatFlip;
       float lineX = floor(mix(rodTip.x, waterHit.x, t) + sag + 0.5);
       if (abs(ip.x - lineX) < 0.6) {
-        vec3 lineCol = mix(vec3(0.68, 0.80, 0.90), vec3(0.98, 0.90, 0.72), uSunGlow);
-        if (uEnvA.x > 0.1) lineCol += vec3(0.70, 0.42, 0.16) * step(length(p - fireP), 26.0) * uEnvA.x;
-        outCol = mix(outCol, vec4(lineCol, 1.0), 0.72 * (1.0 - outCol.a * 0.7));
+        vec3 lineCol = mix(vec3(0.72, 0.84, 0.94), vec3(0.98, 0.90, 0.74), uSunGlow);
+        if (uEnvA.x > 0.1) lineCol += vec3(0.65, 0.40, 0.16) * step(length(p - fireP), 28.0) * uEnvA.x;
+        outCol = mix(outCol, vec4(lineCol, 1.0), 0.75 * (1.0 - outCol.a * 0.7));
       }
     }
   }
@@ -851,7 +832,7 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
   vec2 pix = floor(suv * uLogical) + 0.5;
   float horizonN = uHorizonPx / uLogical.y;
   float flicker = 0.90 + 0.10 * sin(uTime * 12.0);
-  vec2 fireP = boatUVToWorld(vec2(0.029, 0.660));
+  vec2 fireP = boatUVToWorld(vec2(0.0408, 0.2645));
   float effHorizonPx = floor(uHorizonPx);
   // 常态航行船坐进海面中景(远海下方 22px，露出辽阔远海纵深)；垂钓下摇时切为水线平视切面，夹层收拢为 0！
   float seaBackDepth = floor(22.0 * (1.0 - uDive) + 0.5);
@@ -978,11 +959,12 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
       waterCol = mix(waterCol, vec3(1.05, 0.56, 0.18), lampDash * 0.85);
     }
 
-    // 6. 垂钓浮漂像素同心涟漪
-    if (int(floor(uPose + 0.5)) == 3) {
+    // 6. 水上垂钓浮漂像素同心涟漪
+    int poseF = clamp(int(floor(uPose + 0.5)), 0, 25);
+    if (poseF >= 9 && poseF <= 12) {
       vec2 rodBase, rodTip, scarfTmp;
       shadeTaoist(vec2(-999.0), fireP, flicker, rodBase, rodTip, scarfTmp);
-      vec2 bobberP = floor(vec2(rodTip.x - uBoatFlip * (14.0 + sin(uTime * 1.4) * 1.5), effHorizonPx + 14.0));
+      vec2 bobberP = floor(vec2(rodTip.x - uBoatFlip * (24.0 + sin(uTime * 1.4) * 1.5), effHorizonPx + 24.0));
       float db = length((floor(pix) - bobberP) * vec2(0.55, 1.7));
       float ring = step(abs(fract(db * 0.16 - uTime * 0.9) - 0.5), 0.12) * step(db, 11.0);
       waterCol = mix(waterCol, uCrestCol, ring * 0.65);
