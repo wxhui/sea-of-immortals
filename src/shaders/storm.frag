@@ -29,6 +29,7 @@ uniform float uDive;           // 0=常态天海, 1=垂钓下摇海底剖面
 uniform vec4 uOmen;            // x:远空微暗(0..1), y:横向飞掠进度(0..1), z:淡金侧瞳(0..1), w:延迟余波(0..1)
 uniform vec4 uOmenEx;          // x:振翅帧号(0..3), y:飞行方向(+1左->右 / -1右->左), z:克制微仰(0..1), w:保留
 uniform vec4 uGearVis;         // x:佩剑品阶, y:槎首灵灯品阶, z:功法品阶, w:鱼篓/护舟品阶 (0..4)
+uniform float uMoonPhase;      // 随机月相 (0..1: 峨眉/上弦/盈凸/满月/亏凸/下弦/残月)
 
 // 六大天象实时插值光色参数
 uniform vec3 uSkyTop;
@@ -386,20 +387,18 @@ vec4 pixelCelestial(vec2 pix, float horizonPx) {
   float dist = length(d);
   if (dist > radPx) return vec4(0.0);
 
-  // 星夜东方弦月 / 弯月（精确双圆差集：亮月弯弧 + 极淡冷蓝地照暗面，绝无六边形！）
+  // 星夜真实球面随机月相（峨眉/上弦/盈凸/满月/亏凸/下弦/残月，暗面 100% 透明透出繁星，绝无圆形背景盘！）
   if (uSunCfg.w > 0.5) {
-    // 暗部遮罩圆偏向右上方，雕出温润清冷的上弦弯月
-    vec2 cutCenter = vec2(radPx * 0.42, -radPx * 0.28);
-    float cutDist = length(d - cutCenter);
-    float litMask = smoothstep(radPx * 0.80, radPx * 0.88, cutDist);
+    vec2 nxy = d / radPx;
+    float nz = sqrt(max(0.0, 1.0 - dot(nxy, nxy)));
+    float phi = mix(0.22 * 3.14159, 1.78 * 3.14159, fract(uMoonPhase));
+    vec3 sunDir = normalize(vec3(sin(phi), -0.14, -cos(phi)));
+    float lit = dot(vec3(nxy.x, nxy.y, nz), sunDir);
+    if (lit <= 0.04) return vec4(0.0);
     float mare = step(0.58, vnoise(d * 0.34 + vec2(2.3, 4.1)));
-    vec3 brightMoon = mix(vec3(0.95, 0.98, 1.00), vec3(0.80, 0.88, 0.94), mare * 0.35);
-    // 弯月缺口处极隐约的冷夜地照轮廓（贴近天空暗蓝，仅微弱可见圆形轮廓）
-    vec3 darkSide = mix(uSkyMid * 1.18, vec3(0.14, 0.22, 0.36), 0.35);
-    if (litMask < 0.5) {
-      // 只保留极隐约的暗面微光，让弯月空灵通透
-      return vec4(darkSide, 0.32);
-    }
+    float limb = smoothstep(0.04, 0.24, lit);
+    vec3 brightMoon = mix(vec3(0.76, 0.85, 0.94), vec3(0.96, 0.98, 1.00), limb);
+    brightMoon = mix(brightMoon, vec3(0.78, 0.86, 0.93), mare * 0.32);
     return vec4(brightMoon, 1.0);
   }
 
@@ -598,7 +597,7 @@ float fineCinemaRain(vec2 fragPx, vec2 fireScreenPx, float time) {
     }
   }
   float nearLamp = exp(-length(fragPx - fireScreenPx) / (uRes.y * 0.16)) * uEnvA.x;
-  return acc * rainAmt * (0.26 + nearLamp * 0.68 + uFlash * 0.65);
+  return acc * rainAmt * (0.58 + nearLamp * 0.65 + uFlash * 0.55);
 }
 
 // 物理透视海面波浪斜率（4 层非共频多向海浪，彻底告别 3 条色素带！）
@@ -621,31 +620,32 @@ vec2 computeWaveSlope(vec2 seaPos, float t, float amp) {
   return s * (0.45 + 0.55 * amp);
 }
 
-// 远空巨物腾蛇 4 帧纯侧面漠然飞掠（336x280 = 2x2 网格，随机左->右或右->左穿云路过，根本不曾留意凡人孤舟！）
+// 远空巨物腾蛇 4 帧纯侧面漠然飞掠（更远、更高、更幽深，穿梭于高空云海深处，毫不理会孤舟！）
 vec3 evalTengshe(vec2 pix, float horizonPx, vec3 skyBg, out vec4 eyeOverlay) {
   eyeOverlay = vec4(0.0);
   float prog = uOmen.y;
   if (uOmen.x < 0.005 || prog <= 0.001 || prog >= 0.999 || pix.y >= horizonPx) return skyBg;
 
   vec2 ip = floor(pix);
-  const vec2 dim = vec2(168.0, 140.0);
+  const vec2 drawDim = vec2(110.0, 92.0);
+  const vec2 texCell = vec2(168.0, 140.0);
   int fIdx = clamp(int(floor(uOmenEx.x + 0.5)), 0, 3);
   float colF = mod(float(fIdx), 2.0);
   float rowF = floor(float(fIdx) / 2.0);
-  float dir = uOmenEx.y < 0.0 ? -1.0 : 1.0; // +1 左->右, -1 右->左
+  float dir = uOmenEx.y < 0.0 ? -1.0 : 1.0;
 
-  // 从一侧云海外从容匀速掠过另一侧云海外（整数像素对齐，绝无亚像素抖动）
-  float span = uLogical.x + dim.x * 1.15;
-  float startX = dir > 0.0 ? -dim.x * 0.58 : (uLogical.x + dim.x * 0.58);
+  float span = uLogical.x + drawDim.x * 1.2;
+  float startX = dir > 0.0 ? -drawDim.x * 0.60 : (uLogical.x + drawDim.x * 0.60);
   float centerX = floor(startX + dir * prog * span);
-  // 远空微倾巡航轨迹 + 随巨翼拍打的 2px 沉缓浮沉
-  float glideY = floor(horizonPx - 92.0 - (prog - 0.5) * 18.0 * dir + sin(uTime * 1.6) * 2.0);
+  float glideY = floor(horizonPx * 0.42 - (prog - 0.5) * 14.0 * dir + sin(uTime * 1.5) * 1.5);
 
-  vec2 local = ip - vec2(centerX - dim.x * 0.5, glideY - dim.y * 0.5);
-  if (local.x < 0.0 || local.x >= dim.x || local.y < 0.0 || local.y >= dim.y) return skyBg;
+  vec2 local = ip - vec2(centerX - drawDim.x * 0.5, glideY - drawDim.y * 0.5);
+  if (local.x < 0.0 || local.x >= drawDim.x || local.y < 0.0 || local.y >= drawDim.y) return skyBg;
 
-  float sampleLocalX = dir > 0.0 ? local.x : (dim.x - 1.0 - local.x);
-  vec2 uv = (vec2(colF * dim.x + sampleLocalX, rowF * dim.y + local.y) + 0.5) / vec2(336.0, 280.0);
+  vec2 cellNorm = (local + 0.5) / drawDim;
+  if (dir < 0.0) cellNorm.x = 1.0 - cellNorm.x;
+  vec2 texPx = floor(cellNorm * texCell) + 0.5;
+  vec2 uv = (vec2(colF * texCell.x, rowF * texCell.y) + texPx) / vec2(336.0, 280.0);
   vec4 pk = texture(uTengshe, uv);
   if (pk.a < 0.5) return skyBg;
 
@@ -653,13 +653,12 @@ vec3 evalTengshe(vec2 pix, float horizonPx, vec3 skyBg, out vec4 eyeOverlay) {
   float rim = pk.g;
   float eye = pk.b;
 
-  // 强空气透视：白天融入远空云雾；星夜略映清冷月辉并真正遮蔽身后星河（“巨影蔽星河”压迫感！）
-  vec3 airCol = mix(skyBg, uSkyLow, 0.36);
-  vec3 deepSlate = mix(skyBg * 0.54, mix(uSkyTop, uWaterFar, 0.45) * 0.58, 0.46);
-  vec3 midSlate  = mix(deepSlate, airCol, 0.38);
+  vec3 airCol = mix(skyBg, uSkyMid, 0.42);
+  vec3 deepSlate = mix(skyBg * 0.48, mix(uSkyTop, uWaterFar, 0.42) * 0.52, 0.48);
+  vec3 midSlate  = mix(deepSlate, airCol, 0.36);
   if (uSunCfg.w > 0.5) {
-    deepSlate = mix(deepSlate, vec3(0.05, 0.09, 0.16), 0.65);
-    midSlate = mix(midSlate, vec3(0.14, 0.22, 0.34), 0.60);
+    deepSlate = mix(deepSlate, vec3(0.035, 0.068, 0.13), 0.72);
+    midSlate = mix(midSlate, vec3(0.10, 0.17, 0.28), 0.62);
   }
   vec3 bodyCol = mix(deepSlate, midSlate, shade);
   bodyCol += vec3(0.24, 0.36, 0.54) * uFlash * (0.45 + 0.55 * shade);
@@ -667,47 +666,49 @@ vec3 evalTengshe(vec2 pix, float horizonPx, vec3 skyBg, out vec4 eyeOverlay) {
   if (rim > 0.5) {
     vec2 sunPx = uSunCfg.xy * uLogical;
     float sunProximity = exp(-length(ip - sunPx) / 86.0);
-    float dayRim = (1.0 - uSunCfg.w) * uSunGlow * (0.24 + 0.68 * sunProximity);
-    float nightRim = uSunCfg.w * (0.22 + 0.36 * sunProximity);
+    float dayRim = (1.0 - uSunCfg.w) * uSunGlow * (0.18 + 0.52 * sunProximity);
+    float nightRim = uSunCfg.w * (0.18 + 0.32 * sunProximity);
     vec3 rimCol = uSunCfg.w > 0.5
-      ? mix(skyBg, vec3(0.72, 0.86, 0.96), 0.55)
-      : mix(uSkyLow, vec3(0.98, 0.95, 0.82), 0.60);
-    bodyCol = mix(bodyCol, rimCol, clamp(dayRim + nightRim + uFlash * 0.38, 0.0, 0.64));
+      ? mix(skyBg, vec3(0.68, 0.82, 0.94), 0.48)
+      : mix(uSkyLow, vec3(0.96, 0.94, 0.82), 0.52);
+    bodyCol = mix(bodyCol, rimCol, clamp(dayRim + nightRim + uFlash * 0.35, 0.0, 0.56));
   }
 
-  // 入场/退场自然溶入远方云雾（左右天际渐变淡入淡出）
-  float edgeFade = smoothstep(0.0, 0.16, prog) * smoothstep(1.0, 0.84, prog);
-  float baseAir = uSunCfg.w > 0.5 ? 0.10 : 0.28;
-  float fogAmt = clamp(baseAir + (1.0 - edgeFade) * 0.72, 0.0, 0.96);
+  float edgeFade = smoothstep(0.0, 0.18, prog) * smoothstep(1.0, 0.82, prog);
+  float baseAir = uSunCfg.w > 0.5 ? 0.22 : 0.44;
+  float fogAmt = clamp(baseAir + (1.0 - edgeFade) * 0.65, 0.0, 0.96);
   float blendW = 1.0 - ditherStep(fogAmt, 6.0, pix);
   vec3 outCol = mix(skyBg, bodyCol, blendW);
 
-  // 唯一微光点：遥望前方的淡金侧瞳，冷漠掠过云海
   if (eye > 0.5 && uOmen.z > 0.05) {
-    eyeOverlay = vec4(vec3(0.98, 0.90, 0.54), clamp(uOmen.z * edgeFade * 0.92, 0.0, 1.0));
+    eyeOverlay = vec4(vec3(0.98, 0.90, 0.54), clamp(uOmen.z * edgeFade * 0.78, 0.0, 1.0));
   }
   return outCol;
 }
 
-// 异象专属前景遮挡云纱（压在巨翼与蛇颈胸口前，巧妙避让龙首双瞳！）+ 1~2px 比例尺白鸟 + 入海白雾
+// 异象高空多层遮掩云海（直接压在腾蛇巨翼与躯干前，营造时隐时现穿云感）+ 极小飞鸟
 vec3 evalOmenAtmosphere(vec2 pix, float horizonPx, vec3 bg) {
   float om = uOmen.x * (1.0 - uDive * 0.9);
   if (om < 0.01 || pix.y >= horizonPx) return bg;
   vec2 ip = floor(pix);
 
-  // 1. 零星破碎的前景云絮（仅在巨尾与翼梢前轻拂，绝不拉成横切屏幕的死直线；吐息时云底微染赤金！）
-  float wx = ip.x + uWorldX * 0.09 + uTime * 2.4;
-  float yBandA = exp(-pow((ip.y - (horizonPx - 26.0)) / 9.0, 2.0));
-  float yBandB = exp(-pow((ip.y - (horizonPx - 78.0)) / 10.0, 2.0));
-  float headClear = smoothstep(20.0, 42.0, length((ip - vec2(uLogical.x * 0.50, horizonPx - 68.0)) * vec2(0.85, 1.05)));
-  float nA = fbm(vec2(wx * 0.042 + 5.1, ip.y * 0.14));
-  float nB = fbm(vec2((wx * 0.80) * 0.036 + 14.3, ip.y * 0.14 + 3.7));
-  float cA = step(0.68, nA * 0.82 + yBandA * 0.28) * step(0.12, yBandA) * headClear;
-  float cB = step(0.70, nB * 0.82 + yBandB * 0.26) * step(0.12, yBandB) * headClear;
-  float fgCld = max(cA, cB * 0.78) * om;
+  // 1. 3 层错落流动的高空像素云海直接横掠腾蛇身前（厚重蓬松、穿云若隐若现！）
+  float wx = ip.x + uWorldX * 0.11 + uTime * 3.2;
+  float y1 = exp(-pow((ip.y - horizonPx * 0.30) / 14.0, 2.0));
+  float y2 = exp(-pow((ip.y - horizonPx * 0.46) / 16.0, 2.0));
+  float y3 = exp(-pow((ip.y - horizonPx * 0.62) / 14.0, 2.0));
+  float n1 = fbm(vec2(wx * 0.036 + 3.1, ip.y * 0.11));
+  float n2 = fbm(vec2((wx * 0.78) * 0.030 + 17.4, ip.y * 0.10 + 4.2));
+  float n3 = fbm(vec2((wx * 1.18) * 0.038 + 29.7, ip.y * 0.12 + 8.5));
+  float c1 = step(0.62, n1 * 0.76 + y1 * 0.36) * step(0.10, y1);
+  float c2 = step(0.60, n2 * 0.76 + y2 * 0.38) * step(0.10, y2);
+  float c3 = step(0.63, n3 * 0.76 + y3 * 0.34) * step(0.10, y3);
+  float fgCld = max(max(c1 * 0.85, c2), c3 * 0.78) * om;
   if (fgCld > 0.05) {
-    vec3 cldCol = mix(mix(uSkyMid, uSkyLow, 0.62), vec3(0.86, 0.91, 0.90), uSunCfg.w > 0.5 ? 0.06 : 0.24);
-    bg = mix(bg, cldCol, fgCld * 0.50);
+    vec3 cldCol = uSunCfg.w > 0.5
+      ? mix(uSkyMid, vec3(0.16, 0.24, 0.36), 0.38)
+      : mix(mix(uSkyMid, uSkyLow, 0.68), vec3(0.92, 0.95, 0.95), 0.32);
+    bg = mix(bg, cldCol, fgCld * (uSunCfg.w > 0.5 ? 0.62 : 0.74));
   }
 
   // 2. 远海入水处极细白色像素水雾（仅海平线上方 0~9px）
@@ -955,26 +956,6 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
       waterCol = mix(waterCol, mix(waterCol, uCrestCol, 0.58), streak * smoothstep(0.14, 0.42, dn) * 0.78);
     }
 
-    // 3c. 中远景露海孤礁 / 沉碑参照物（以 0.42x 船速稳定向左划过，带 1px 碎白浪脚，赋予清晰空间位移感！）
-    if (dn > 0.04 && dn < 0.22) {
-      float rockWorld = pix.x + uWorldX * 0.42 + uTime * 3.8;
-      float rockCell = floor(rockWorld / 260.0);
-      float rockLocal = fract(rockWorld / 260.0) * 260.0 - 130.0;
-      float rockSeed = hash12(vec2(rockCell, 41.3));
-      if (rockSeed > 0.45 && abs(rockLocal) < 12.0) {
-        float rockBaseY = effHorizonPx + 7.0 + floor(rockSeed * 8.0);
-        float rx = abs(rockLocal) / (5.5 + fract(rockSeed * 7.3) * 4.5);
-        float rockH = (1.0 - rx * rx) * (4.5 + fract(rockSeed * 13.1) * 4.0);
-        if (pix.y <= rockBaseY && pix.y >= rockBaseY - rockH) {
-          vec3 rockCol = mix(uWaterFar * 0.42, uSkyLow * 0.55, 0.35);
-          waterCol = mix(waterCol, rockCol, 0.85);
-        } else if (abs(pix.y - rockBaseY) < 1.0 && abs(rockLocal) < 8.5) {
-          float foamBeat = step(0.35, hash12(vec2(floor(pix.x), floor(uTime * 4.0))));
-          waterCol = mix(waterCol, uCrestCol, 0.65 * foamBeat);
-        }
-      }
-    }
-
     // 3d. 近景高速掠过的漂浮浪沫带（2.1x 航速飞逝，强视觉速度锚点）
     if (dn > 0.56) {
       float fSpd = uWorldX * 2.15 + uTime * 34.0;
@@ -985,6 +966,31 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
       float fPick = hash12(vec2(fCell, fRow * 4.9));
       if (fPick > 0.72 && fLoc > 0.25 && fLoc < 0.34 && mod(floor(wd), 5.0) < 1.0) {
         waterCol = mix(waterCol, mix(uCrestCol, vec3(0.95, 0.99, 1.0), 0.35), 0.52 * smoothstep(0.56, 0.78, dn));
+      }
+    }
+
+    // 3e. 雨雾/暴雨「雨打水面」像素水花跳珠 + 椭圆涟漪环（随暴雨强度拉满，近大远密！）
+    if (uEnvA.z > 0.12 && dn > 0.06) {
+      float rainStr = uEnvA.z;
+      float cellSz = mix(7.0, 18.0, pow(dn, 1.25));
+      vec2 gp = vec2(pix.x + speedX * 0.22, wd);
+      vec2 cid = floor(gp / cellSz);
+      vec2 loc = fract(gp / cellSz) - 0.5;
+      float seed = hash12(cid + vec2(37.1, 89.3));
+      float cyc = 0.28 + fract(seed * 11.7) * 0.24;
+      float phase = fract(uTime / cyc + seed * 7.3);
+      float cycleId = floor(uTime / cyc + seed * 7.3);
+      float hitChance = hash12(cid * 1.3 + vec2(cycleId * 5.7, 2.1));
+      if (hitChance > mix(0.92, 0.52, rainStr)) {
+        float dEll = length(vec2(loc.x * 1.0, loc.y * 2.4)) * cellSz;
+        float maxR = mix(2.0, 6.2, dn);
+        float ringR = phase * maxR;
+        float ring = step(abs(dEll - ringR), 0.75) * (1.0 - phase) * step(0.18, phase);
+        float splashDot = step(phase, 0.30) * step(abs(loc.x * cellSz), 0.75)
+                        * step(abs(loc.y * cellSz + phase * 5.5), 0.95);
+        float rainHit = max(ring * 0.78, splashDot * 0.95) * rainStr * smoothstep(0.06, 0.24, dn);
+        vec3 spCol = mix(uCrestCol, vec3(0.92, 0.96, 1.0), 0.55);
+        waterCol = mix(waterCol, spCol, clamp(rainHit, 0.0, 0.88));
       }
     }
 
@@ -1150,9 +1156,21 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
     float rain = fineCinemaRain(vec2(fragPx.x, uRes.y - fragPx.y), vec2(fireScreenPx.x, uRes.y - fireScreenPx.y), uTime);
     if (rain > 0.001) {
       float nearFire = exp(-dFire / 42.0) * lamp;
-      vec3 baseRain = mix(vec3(0.72, 0.80, 0.82), vec3(0.54, 0.68, 0.86), uEnvB.y);
+      vec3 baseRain = mix(vec3(0.76, 0.84, 0.86), vec3(0.54, 0.68, 0.86), uEnvB.y);
       vec3 rainCol = mix(baseRain, vec3(1.0, 0.68, 0.36), nearFire * 0.88);
-      col += rainCol * step(0.18, rain) * (0.45 + 0.25 * uEnvB.y);
+      col += rainCol * step(0.10, rain) * (0.36 + 0.34 * uEnvB.y);
+    }
+    // 烟波雨雾流动浓雾层（uEnvA.w > 0.58 时在海平线上下翻涌浓郁乳灰水雾，真正呈现烟波浩渺！）
+    float heavyMist = smoothstep(0.58, 0.96, uEnvA.w);
+    if (heavyMist > 0.01) {
+      float mDist = abs(pix.y - effHorizonPx);
+      float mBand = exp(-mDist / 44.0);
+      float mFlow = fbm(vec2((pix.x + uWorldX * 0.18 + uTime * 4.5) * 0.028, pix.y * 0.045));
+      float mFlow2 = fbm(vec2((pix.x + uWorldX * 0.35 + uTime * 8.2) * 0.042 + 9.3, pix.y * 0.06));
+      float mistDensity = clamp((mBand * 0.64 + (mFlow * 0.55 + mFlow2 * 0.45) * 0.52 * exp(-mDist / 78.0)) * heavyMist, 0.0, 0.74);
+      float dMist = ditherStep(mistDensity, 6.0, pix);
+      vec3 fogTone = mix(uMistCol, vec3(0.74, 0.80, 0.80), 0.35 * (1.0 - uEnvB.y));
+      col = mix(col, fogTone, dMist * 0.68);
     }
   }
 

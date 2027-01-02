@@ -28,6 +28,7 @@ const app = {
   dive: 0, // 保持水面实景（不再切去海底剖面）
   freezeFrame: null, // 调试定帧用
   debugTier: null, // 调试品阶视觉联动用 (0..4)
+  moonPhase: Math.random(), // 随机月相 (0..1: 峨眉/上弦/盈凸/满月/亏凸/下弦/残月)
   swordClock: 0,
   wind: 0.9,
   flash: 0,
@@ -72,6 +73,9 @@ function syncWeatherButtons(activeKey) {
 function setTheme(key, instant) {
   const p = Themes.PRESETS[key]
   if (!p) return
+  if (key === 'night' && app.targetTheme !== 'night' && app.debugMoon === undefined) {
+    app.moonPhase = Math.random()
+  }
   app.targetTheme = key
   app.arcPhase = p.arcPhase
   if (instant) {
@@ -208,12 +212,10 @@ function tick(ms) {
   if (Math.abs(app.vx) > 2.2) app.facing = app.vx < 0 ? 1 : -1
   app.worldX += app.vx * dt
 
-  // 垂钓改水上实景甩竿提竿；异象路过时海平线柔和微降少许（58% -> 67%），保持“远远旁观”的克制仰望
+  // 垂钓改水上实景，异兽路过也不调整视角（保持平静克制的自然仰望）
   app.dive = 0
   const omenEx = OmenFX.ex ? OmenFX.ex() : [0, 1, 0, 0]
-  const baseHorizonN = app.landscape ? 0.60 : 0.58
-  const omenHorizonN = app.landscape ? 0.67 : 0.67
-  const horizonN = baseHorizonN + (omenHorizonN - baseHorizonN) * (omenEx[2] || 0)
+  const horizonN = app.landscape ? 0.60 : 0.58
   const blendRate = 1 - Math.exp(-dt * 2.4)
 
   // 太阳 / 明月从右向左缓慢弧线运行（日出 → 烈日 → 日落自然无缝衔接；星夜明月亦自右缓移）
@@ -333,7 +335,7 @@ function tick(ms) {
   const boatW = BOAT_ART_W
   const boatH = boatW * BOAT_ASPECT
   const boatX = Math.round(logW * (app.landscape ? (0.40 + app.cinematic * 0.03) : (0.48 - app.cinematic * 0.03)))
-  const seaBackDepth = Math.round(22 * (1 - (omenEx[2] || 0) * 0.25))
+  const seaBackDepth = 22
   const boatY = Math.round(horizonPx + seaBackDepth - boatH * 0.5 + 3 + Math.round(app.bobY) + landBumpY)
 
   const g = GameState.S && GameState.S.gear ? GameState.S.gear : null
@@ -366,6 +368,7 @@ function tick(ms) {
     omen,
     omenEx,
     gearVis,
+    moonPhase: app.moonPhase,
     theme: app.theme,
   })
 
@@ -398,6 +401,10 @@ async function boot() {
   }
   if (qs.get('tier') !== null) {
     app.debugTier = Math.max(0, Math.min(4, parseInt(qs.get('tier'), 10) || 0))
+  }
+  if (qs.get('moon') !== null) {
+    app.debugMoon = parseFloat(qs.get('moon'))
+    app.moonPhase = app.debugMoon
   }
   if (qs.get('pose') && qs.get('pose') in POSE_MAP) {
     const p = POSE_MAP[qs.get('pose')]

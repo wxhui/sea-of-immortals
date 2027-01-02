@@ -131,6 +131,7 @@ const StormGL = (() => {
     if (U.uOmenEx) gl.uniform4f(U.uOmenEx, oe[0], oe[1], oe[2], oe[3])
     const gv = p.gearVis || [0, 0, 0, 0]
     if (U.uGearVis) gl.uniform4f(U.uGearVis, gv[0], gv[1], gv[2], gv[3])
+    if (U.uMoonPhase) gl.uniform1f(U.uMoonPhase, p.moonPhase !== undefined ? p.moonPhase : 0.25)
 
     const th = p.theme
     v3('uSkyTop', th.skyTop)
