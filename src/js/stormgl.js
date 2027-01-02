@@ -127,6 +127,8 @@ const StormGL = (() => {
     gl.uniform1f(U.uDive, p.dive || 0)
     const om = p.omen || [0, 0, 0, 0]
     if (U.uOmen) gl.uniform4f(U.uOmen, om[0], om[1], om[2], om[3])
+    const oe = p.omenEx || [0, 0, 0, 0]
+    if (U.uOmenEx) gl.uniform4f(U.uOmenEx, oe[0], oe[1], oe[2], oe[3])
     const gv = p.gearVis || [0, 0, 0, 0]
     if (U.uGearVis) gl.uniform4f(U.uGearVis, gv[0], gv[1], gv[2], gv[3])
 
