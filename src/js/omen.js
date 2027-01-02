@@ -1,17 +1,18 @@
-// 沧溟寻仙 · 腾蛇现世 15.5 秒动态演出（仰拍压低海平线 → 巨翼振翅盘旋 → 张口蓄焰俯身吐息照亮海面 → 沉云退场）
+// 沧溟寻仙 · 腾蛇远空漠然路过演出（18 秒：随机从左→右或右→左缓缓振翅掠过万里云海，根本不曾留意孤舟）
 const OmenFX = (() => {
   const S = {
     active: false,
     frozen: false,
     t: 0,
+    dir: 1, // +1 从左往右飞掠, -1 从右往左飞掠
     cooldown: 55,
     surgePlayed: false,
     poemSwitched: false,
     rewardGiven: false,
-    // uOmen: [先兆压暗, 破雾抬升(0..1), 金瞳点亮(0..1), 滞后巨浪(0..1)]
+    // uOmen: [远空氛围微暗(0..1), 飞掠横向进度(0..1), 侧瞳微光(0..1), 尾风余波微颠(0..1)]
     vec: [0, 0, 0, 0],
-    // uOmenEx: [帧号(0..7), 吐息全海面照亮(0..1), 仰拍运镜进度(0..1), 0]
-    ex: [0, 0, 0, 0],
+    // uOmenEx: [振翅帧号(0..3), 飞行方向(+1/-1), 克制微仰运镜(0..1), 0]
+    ex: [0, 1, 0, 0],
   }
 
   function trigger(manual) {
@@ -19,6 +20,7 @@ const OmenFX = (() => {
     S.active = true
     S.frozen = false
     S.t = 0
+    S.dir = Math.random() < 0.5 ? 1 : -1
     S.surgePlayed = false
     S.poemSwitched = false
     S.rewardGiven = false
@@ -29,22 +31,23 @@ const OmenFX = (() => {
   function freezeAt(mode) {
     S.active = true
     S.frozen = true
-    if (mode === 'rise' || mode === 'wing') {
-      S.t = 5.0
-      S.vec = [0.88, 0.92, 0.85, 0.55]
-      S.ex = [1, 0.0, 0.95, 0]
-    } else if (mode === 'charge') {
-      S.t = 7.6
-      S.vec = [0.95, 1.0, 1.0, 0.35]
-      S.ex = [5, 0.52, 1.0, 0]
-    } else if (mode === 'breath' || mode === 'peak') {
-      S.t = 8.8
-      S.vec = [0.96, 1.0, 1.0, 0.65]
-      S.ex = [6, 1.0, 1.0, 0]
+    if (mode === 'left' || mode === 'rise') {
+      S.dir = 1
+      S.vec = [0.55, 0.30, 0.85, 0.2]
+      S.ex = [0, 1, 0.85, 0]
+    } else if (mode === 'mid' || mode === 'wing' || mode === 'peak') {
+      S.dir = 1
+      S.vec = [0.60, 0.52, 0.90, 0.45]
+      S.ex = [1, 1, 1.0, 0]
+    } else if (mode === 'right') {
+      S.dir = 1
+      S.vec = [0.50, 0.76, 0.80, 0.25]
+      S.ex = [2, 1, 0.85, 0]
     } else {
-      S.t = 10.2
-      S.vec = [0.92, 1.0, 1.0, 0.2]
-      S.ex = [7, 0.25, 1.0, 0]
+      // 从右往左飞掠（镜像验证）
+      S.dir = -1
+      S.vec = [0.58, 0.48, 0.90, 0.40]
+      S.ex = [3, -1, 1.0, 0]
     }
   }
 
@@ -58,14 +61,14 @@ const OmenFX = (() => {
     if (S.frozen) {
       if (!S.poemSwitched && hooks && hooks.onPoem) {
         S.poemSwitched = true
-        hooks.onPoem('沧溟云开，腾蛇吐息照孤舟', '异象')
+        hooks.onPoem('长风万里云海阔，腾蛇过境不曾留', '异象')
       }
       return S.vec
     }
 
     if (!S.active) {
       S.vec = [0, 0, 0, 0]
-      S.ex = [0, 0, 0, 0]
+      S.ex = [0, S.dir, 0, 0]
       if (dive < 0.25) {
         S.cooldown -= dt
         if (S.cooldown <= 0) trigger(false)
@@ -75,62 +78,45 @@ const OmenFX = (() => {
 
     S.t += dt
     const t = S.t
+    const DUR = 18.0
 
-    // 仰拍运镜：先兆即平滑压低海平线，展开 75% 巨幅天穹；退场时再缓缓摇回
-    const tilt = t < 11.4 ? smooth(0.0, 2.6, t) : (1.0 - smooth(11.6, 15.5, t))
-    const dark = t < 11.4 ? smooth(0.0, 2.2, t) : (1.0 - smooth(11.8, 15.5, t))
-    const rise = t < 11.4 ? smooth(1.6, 5.4, t) : (1.0 - smooth(11.4, 15.0, t))
-    const eye = t < 11.4 ? smooth(3.4, 5.4, t) : (1.0 - smooth(11.4, 13.0, t))
+    // 克制微暗与柔和微仰（海平线仅轻柔下移少许，绝不夸张抢戏）
+    const dark = (t < 13.5 ? smooth(0.0, 3.0, t) : (1.0 - smooth(13.5, DUR, t))) * 0.62
+    const tilt = t < 13.2 ? smooth(0.0, 3.2, t) : (1.0 - smooth(13.2, DUR, t))
+    // 匀速从容横穿整个天际（1.0s 现身云端 -> 17.0s 彻底隐入另一侧云海）
+    const progress = clamp01((t - 1.0) / 16.0)
+    const eye = smooth(1.5, 4.0, t) * (1.0 - smooth(14.5, 17.0, t))
+    // 2.6 fps 极沉缓巨翼拍打（扇得越慢，体型越显遮天蔽日！）
+    const frame = Math.floor(t * 2.6) % 4
+    // 掠过中天约 1.5s 后才传来的轻微延迟尾风余波
+    const swell = Math.exp(-Math.pow((t - 10.2) / 2.2, 2)) * 0.55
 
-    // 8 帧逐帧振翅 + 吐息编排
-    let frame = Math.floor(t * 4.6) % 4
-    let breath = 0
-    if (t >= 6.2 && t < 7.2) {
-      frame = 4
-      breath = smooth(6.2, 7.2, t) * 0.28
-    } else if (t >= 7.2 && t < 8.1) {
-      frame = 5
-      breath = 0.28 + smooth(7.2, 8.1, t) * 0.34
-    } else if (t >= 8.1 && t < 9.8) {
-      frame = 6
-      breath = 0.85 + 0.15 * Math.sin((t - 8.1) * 18.0)
-    } else if (t >= 9.8 && t < 11.2) {
-      frame = 7
-      breath = (1.0 - smooth(9.8, 11.0, t)) * 0.45
-    }
-
-    // 滞后巨浪反馈（破云压浪 + 吐息震浪）
-    const preBob = Math.exp(-Math.pow((t - 1.1) / 0.65, 2)) * 0.35
-    const mainSwell = Math.exp(-Math.pow((t - 4.2) / 1.35, 2)) * 0.95
-    const breathWave = Math.exp(-Math.pow((t - 8.7) / 0.95, 2)) * 0.85
-    const swell = clamp01(preBob + mainSwell + breathWave)
-
-    if (!S.surgePlayed && t >= 3.1) {
+    if (!S.surgePlayed && t >= 8.2) {
       S.surgePlayed = true
       SoundFX.waveSurge()
     }
-    if (!S.poemSwitched && t >= 5.2 && hooks && hooks.onPoem) {
+    if (!S.poemSwitched && t >= 4.2 && hooks && hooks.onPoem) {
       S.poemSwitched = true
-      hooks.onPoem('沧溟云开，腾蛇吐息照孤舟', '异象')
+      hooks.onPoem('长风万里云海阔，腾蛇过境不曾留', '异象')
     }
-    if (!S.rewardGiven && t >= 8.2 && hooks && hooks.onReward) {
+    if (!S.rewardGiven && t >= 10.5 && hooks && hooks.onReward) {
       S.rewardGiven = true
       hooks.onReward()
     }
 
     S.vec[0] = dark
-    S.vec[1] = rise
+    S.vec[1] = progress
     S.vec[2] = eye
     S.vec[3] = swell
     S.ex[0] = frame
-    S.ex[1] = breath
+    S.ex[1] = S.dir
     S.ex[2] = tilt
     S.ex[3] = 0
 
-    if (t >= 15.5) {
+    if (t >= DUR) {
       S.active = false
       S.vec = [0, 0, 0, 0]
-      S.ex = [0, 0, 0, 0]
+      S.ex = [0, S.dir, 0, 0]
       if (hooks && hooks.onEnd) hooks.onEnd()
     }
     return S.vec

@@ -208,11 +208,11 @@ function tick(ms) {
   if (Math.abs(app.vx) > 2.2) app.facing = app.vx < 0 ? 1 : -1
   app.worldX += app.vx * dt
 
-  // 垂钓改水上实景甩竿提竿；异象现世时镜头平滑仰拍（海平线压低至 75%，展开巨幅天穹！）
+  // 垂钓改水上实景甩竿提竿；异象路过时海平线柔和微降少许（58% -> 67%），保持“远远旁观”的克制仰望
   app.dive = 0
-  const omenEx = OmenFX.ex ? OmenFX.ex() : [0, 0, 0, 0]
+  const omenEx = OmenFX.ex ? OmenFX.ex() : [0, 1, 0, 0]
   const baseHorizonN = app.landscape ? 0.60 : 0.58
-  const omenHorizonN = app.landscape ? 0.72 : 0.75
+  const omenHorizonN = app.landscape ? 0.67 : 0.67
   const horizonN = baseHorizonN + (omenHorizonN - baseHorizonN) * (omenEx[2] || 0)
   const blendRate = 1 - Math.exp(-dt * 2.4)
 
@@ -333,10 +333,8 @@ function tick(ms) {
   const boatW = BOAT_ART_W
   const boatH = boatW * BOAT_ASPECT
   const boatX = Math.round(logW * (app.landscape ? (0.40 + app.cinematic * 0.03) : (0.48 - app.cinematic * 0.03)))
-  // 吐息极盛瞬间微幅 1px 震动
-  const breathShake = omenEx[1] > 0.75 ? Math.round(Math.sin(app.t * 42.0)) : 0
-  const seaBackDepth = Math.round(22 * (1 - (omenEx[2] || 0) * 0.45))
-  const boatY = Math.round(horizonPx + seaBackDepth - boatH * 0.5 + 3 + Math.round(app.bobY) + landBumpY + breathShake)
+  const seaBackDepth = Math.round(22 * (1 - (omenEx[2] || 0) * 0.25))
+  const boatY = Math.round(horizonPx + seaBackDepth - boatH * 0.5 + 3 + Math.round(app.bobY) + landBumpY)
 
   const g = GameState.S && GameState.S.gear ? GameState.S.gear : null
   const gearVis = app.debugTier !== null
@@ -426,7 +424,7 @@ async function boot() {
     app.boltX = 0.74
     app.boltSeed = 4.2
   }
-  if (['peak', 'rise', 'wing', 'charge', 'breath', 'gaze'].includes(qs.get('omen'))) {
+  if (['peak', 'rise', 'wing', 'left', 'mid', 'right', 'rev'].includes(qs.get('omen'))) {
     OmenFX.freezeAt(qs.get('omen'))
   }
   if (qs.get('clean') === '1') {

@@ -26,8 +26,8 @@ uniform float uCinematic;
 uniform float uWind;           // 实时风力 + 阵风 (0.2..1.4)
 uniform float uPose;           // 0=立, 1=坐, 2=卧, 3=钓
 uniform float uDive;           // 0=常态天海, 1=垂钓下摇海底剖面
-uniform vec4 uOmen;            // x:先兆压暗/水雾, y:慢速破雾抬升(0..1), z:淡金双瞳(0..1), w:滞后巨浪(0..1)
-uniform vec4 uOmenEx;          // x:腾蛇动画帧号(0..7), y:吐息全海面照亮(0..1), z:仰拍进度(0..1), w:保留
+uniform vec4 uOmen;            // x:远空微暗(0..1), y:横向飞掠进度(0..1), z:淡金侧瞳(0..1), w:延迟余波(0..1)
+uniform vec4 uOmenEx;          // x:振翅帧号(0..3), y:飞行方向(+1左->右 / -1右->左), z:克制微仰(0..1), w:保留
 uniform vec4 uGearVis;         // x:佩剑品阶, y:槎首灵灯品阶, z:功法品阶, w:鱼篓/护舟品阶 (0..4)
 
 // 六大天象实时插值光色参数
@@ -176,13 +176,9 @@ vec3 applySurfaceLighting(vec3 alb, vec3 nrm, vec2 p, vec2 buv, vec2 fireP, floa
     light += lampTierCol(uGearVis.y) * 2.15 * fireTier * ndlFire * flicker * lamp;
   }
 
-  // 3. 雷霆双闪 + 腾蛇赤金龙息全屏反照（照亮枯木舟与浪客轮廓！）
+  // 3. 雷霆双闪
   if (uFlash > 0.01) {
     light += vec3(1.10, 1.32, 1.68) * uFlash * (0.45 + 0.55 * step(0.2, nrm.y));
-  }
-  if (uOmenEx.y > 0.01) {
-    float topLit = 0.40 + 0.60 * step(-0.1, -nrm.y);
-    light += vec3(1.35, 0.72, 0.24) * uOmenEx.y * topLit * 0.85;
   }
 
   vec3 lit = alb * light;
@@ -625,71 +621,70 @@ vec2 computeWaveSlope(vec2 seaPos, float t, float amp) {
   return s * (0.45 + 0.55 * amp);
 }
 
-// 远海巨物腾蛇 8 帧逐帧振翅 + 蓄力吐息（640x300 = 4x2 网格，仰拍苍穹巨幅压迫 + 炽金龙息穿透云海！）
+// 远空巨物腾蛇 4 帧纯侧面漠然飞掠（336x280 = 2x2 网格，随机左->右或右->左穿云路过，根本不曾留意凡人孤舟！）
 vec3 evalTengshe(vec2 pix, float horizonPx, vec3 skyBg, out vec4 eyeOverlay) {
   eyeOverlay = vec4(0.0);
-  float rise = uOmen.y * (1.0 - uDive * 0.85);
-  if (rise < 0.005 || pix.y >= horizonPx) return skyBg;
+  float prog = uOmen.y;
+  if (uOmen.x < 0.005 || prog <= 0.001 || prog >= 0.999 || pix.y >= horizonPx) return skyBg;
 
   vec2 ip = floor(pix);
-  const vec2 dim = vec2(160.0, 150.0);
-  int fIdx = clamp(int(floor(uOmenEx.x + 0.5)), 0, 7);
-  float colF = mod(float(fIdx), 4.0);
-  float rowF = floor(float(fIdx) / 4.0);
+  const vec2 dim = vec2(168.0, 140.0);
+  int fIdx = clamp(int(floor(uOmenEx.x + 0.5)), 0, 3);
+  float colF = mod(float(fIdx), 2.0);
+  float rowF = floor(float(fIdx) / 2.0);
+  float dir = uOmenEx.y < 0.0 ? -1.0 : 1.0; // +1 左->右, -1 右->左
 
-  // 极慢逐格升起，仰拍视角下占据上方苍穹主舞台
-  float stepRise = floor(rise * 40.0) / 40.0;
-  float centerX = floor(uLogical.x * 0.50);
-  float hoverY = floor(sin(uTime * 1.8) * 1.5);
-  float bottomY = floor(horizonPx) - 4.0 + hoverY + floor((1.0 - stepRise) * 124.0);
-  vec2 local = ip - vec2(centerX - dim.x * 0.5, bottomY - dim.y);
+  // 从一侧云海外从容匀速掠过另一侧云海外（整数像素对齐，绝无亚像素抖动）
+  float span = uLogical.x + dim.x * 1.15;
+  float startX = dir > 0.0 ? -dim.x * 0.58 : (uLogical.x + dim.x * 0.58);
+  float centerX = floor(startX + dir * prog * span);
+  // 远空微倾巡航轨迹 + 随巨翼拍打的 2px 沉缓浮沉
+  float glideY = floor(horizonPx - 92.0 - (prog - 0.5) * 18.0 * dir + sin(uTime * 1.6) * 2.0);
+
+  vec2 local = ip - vec2(centerX - dim.x * 0.5, glideY - dim.y * 0.5);
   if (local.x < 0.0 || local.x >= dim.x || local.y < 0.0 || local.y >= dim.y) return skyBg;
 
-  vec2 uv = (vec2(colF * dim.x, rowF * dim.y) + local + 0.5) / vec2(640.0, 300.0);
+  float sampleLocalX = dir > 0.0 ? local.x : (dim.x - 1.0 - local.x);
+  vec2 uv = (vec2(colF * dim.x + sampleLocalX, rowF * dim.y + local.y) + 0.5) / vec2(336.0, 280.0);
   vec4 pk = texture(uTengshe, uv);
   if (pk.a < 0.5) return skyBg;
 
   float shade = pk.r;
   float rim = pk.g;
-  float glowMask = pk.b;
+  float eye = pk.b;
 
-  // 强空气透视：固有色融入深沉天际，吐息时被自身赤金火焰从腹面映亮！
-  float headDist = length((local - vec2(74.0, 62.0)) / vec2(32.0, 26.0));
-  float headFocus = exp(-headDist * headDist * 1.2);
-  vec3 airCol = mix(skyBg, uSkyLow, 0.30);
-  vec3 deepSlate = mix(skyBg * mix(0.50, 0.36, headFocus), mix(uSkyTop, uWaterFar, 0.45) * 0.52, 0.52);
-  vec3 midSlate  = mix(deepSlate, airCol, 0.36);
-  vec3 bodyCol = mix(deepSlate, midSlate, shade);
-
-  // 吐息时巨兽胸腹与双翼下缘同步映出炽烈赤金火光（参考红龙喷火质感！）
-  if (uOmenEx.y > 0.01) {
-    float fireBounce = exp(-length((local - vec2(68.0, 82.0)) / vec2(64.0, 52.0)));
-    bodyCol += vec3(0.92, 0.44, 0.12) * uOmenEx.y * (0.28 + 0.72 * fireBounce) * (0.35 + 0.65 * shade);
+  // 强空气透视：白天融入远空云雾；星夜略映清冷月辉并真正遮蔽身后星河（“巨影蔽星河”压迫感！）
+  vec3 airCol = mix(skyBg, uSkyLow, 0.36);
+  vec3 deepSlate = mix(skyBg * 0.54, mix(uSkyTop, uWaterFar, 0.45) * 0.58, 0.46);
+  vec3 midSlate  = mix(deepSlate, airCol, 0.38);
+  if (uSunCfg.w > 0.5) {
+    deepSlate = mix(deepSlate, vec3(0.05, 0.09, 0.16), 0.65);
+    midSlate = mix(midSlate, vec3(0.14, 0.22, 0.34), 0.60);
   }
+  vec3 bodyCol = mix(deepSlate, midSlate, shade);
   bodyCol += vec3(0.24, 0.36, 0.54) * uFlash * (0.45 + 0.55 * shade);
 
   if (rim > 0.5) {
     vec2 sunPx = uSunCfg.xy * uLogical;
-    float sunProximity = exp(-length(ip - sunPx) / 80.0);
-    float dayRim = (1.0 - uSunCfg.w) * uSunGlow * (0.28 + 0.72 * sunProximity);
-    float nightRim = uSunCfg.w * 0.14 * sunProximity;
+    float sunProximity = exp(-length(ip - sunPx) / 86.0);
+    float dayRim = (1.0 - uSunCfg.w) * uSunGlow * (0.24 + 0.68 * sunProximity);
+    float nightRim = uSunCfg.w * (0.22 + 0.36 * sunProximity);
     vec3 rimCol = uSunCfg.w > 0.5
-      ? mix(skyBg, vec3(0.70, 0.84, 0.96), 0.52)
-      : mix(uSkyLow, vec3(0.98, 0.95, 0.82), 0.65);
-    bodyCol = mix(bodyCol, rimCol, clamp(dayRim + nightRim + uFlash * 0.40 + uOmenEx.y * 0.35, 0.0, 0.72));
+      ? mix(skyBg, vec3(0.72, 0.86, 0.96), 0.55)
+      : mix(uSkyLow, vec3(0.98, 0.95, 0.82), 0.60);
+    bodyCol = mix(bodyCol, rimCol, clamp(dayRim + nightRim + uFlash * 0.38, 0.0, 0.64));
   }
 
-  float hFromSea = max(0.0, horizonPx - ip.y);
-  float baseFog = exp(-hFromSea / 28.0);
-  float fogAmt = clamp(0.14 + baseFog * 0.56 + (1.0 - stepRise) * 0.22 - headFocus * 0.14 - uOmenEx.y * 0.10, 0.0, 0.94);
+  // 入场/退场自然溶入远方云雾（左右天际渐变淡入淡出）
+  float edgeFade = smoothstep(0.0, 0.16, prog) * smoothstep(1.0, 0.84, prog);
+  float baseAir = uSunCfg.w > 0.5 ? 0.10 : 0.28;
+  float fogAmt = clamp(baseAir + (1.0 - edgeFade) * 0.72, 0.0, 0.96);
   float blendW = 1.0 - ditherStep(fogAmt, 6.0, pix);
   vec3 outCol = mix(skyBg, bodyCol, blendW);
 
-  // 金瞳 + 蓄能火球 + 炽烈赤金龙息流光穿透前景薄云！
-  if (glowMask > 0.35 && uOmen.z > 0.05) {
-    float pulse = 0.90 + 0.10 * sin(uTime * 10.0);
-    vec3 fireCol = glowMask > 0.85 ? vec3(1.18, 0.96, 0.56) : vec3(1.12, 0.56, 0.16);
-    eyeOverlay = vec4(fireCol * pulse, clamp(uOmen.z * 0.98, 0.0, 1.0));
+  // 唯一微光点：遥望前方的淡金侧瞳，冷漠掠过云海
+  if (eye > 0.5 && uOmen.z > 0.05) {
+    eyeOverlay = vec4(vec3(0.98, 0.90, 0.54), clamp(uOmen.z * edgeFade * 0.92, 0.0, 1.0));
   }
   return outCol;
 }
@@ -712,8 +707,7 @@ vec3 evalOmenAtmosphere(vec2 pix, float horizonPx, vec3 bg) {
   float fgCld = max(cA, cB * 0.78) * om;
   if (fgCld > 0.05) {
     vec3 cldCol = mix(mix(uSkyMid, uSkyLow, 0.62), vec3(0.86, 0.91, 0.90), uSunCfg.w > 0.5 ? 0.06 : 0.24);
-    cldCol += vec3(0.55, 0.26, 0.08) * uOmenEx.y * 0.65;
-    bg = mix(bg, cldCol, fgCld * 0.52);
+    bg = mix(bg, cldCol, fgCld * 0.50);
   }
 
   // 2. 远海入水处极细白色像素水雾（仅海平线上方 0~9px）
@@ -1031,17 +1025,10 @@ vec3 renderScene(vec2 suv, vec2 fragPx) {
       waterCol = mix(waterCol, uCrestCol, ring * 0.65);
     }
 
-    // 闪电倒影光柱 + 腾蛇吐息全海面赤金波光映照（复刻巨龙喷火照亮全境压迫感！）
+    // 闪电倒影光柱
     if (uFlash > 0.01) {
       float boltRefl = exp(-abs(suv.x - uBoltX) * 8.5) * uFlash * exp(-dn * 1.2);
       waterCol += vec3(0.46, 0.68, 0.96) * boltRefl * 0.55;
-    }
-    if (uOmenEx.y > 0.01) {
-      float dxB = abs(suv.x - 0.44);
-      float breathPool = exp(-dxB * dxB * 14.0) * (0.55 + 0.45 * exp(-dn * 1.6));
-      float bHash = hash12(vec2(floor((pix.x + speedX * 0.5) / 5.0), rowId * 2.7 + floor(uTime * 6.0) * 0.23));
-      float bGlint = step(0.42 - breathPool * 0.32, bHash) * breathPool;
-      waterCol += vec3(1.18, 0.54, 0.16) * uOmenEx.y * (breathPool * 0.34 + bGlint * 0.68);
     }
 
     col = waterCol;

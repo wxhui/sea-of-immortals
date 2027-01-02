@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""将 4x2 共 8 帧腾蛇振翅+吐息精灵表打包为 4 通道结构图 tengshe_pack.png (640x300)。
-R = 4阶躯干明暗, G = 1px脊背/翼缘受光边, B = 金瞳与赤金龙息火焰高光核, A = 硬边剪影。
+"""将 2x2 共 4 帧纯侧面振翅腾蛇打包为 4 通道结构图 tengshe_pack.png (336x280)。
+R = 4阶躯干明暗, G = 1px脊背/翼缘受光边, B = 淡金侧瞳高光, A = 硬边剪影。
 """
 import os
 from collections import deque
@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = "/Users/wangxiaohui/Documents/AI/project/little/sea-of-immortals"
-SRC = os.path.join(ROOT, "assets/raw/v05_masters/sheet_tengshe_gen/generated.jpg")
+SRC = os.path.join(ROOT, "assets/raw/v05_masters/sheet_tengshe_fly_gen/generated.jpg")
 OUT = os.path.join(ROOT, "assets/sprites/tengshe_pack.png")
 
 
@@ -39,7 +39,7 @@ def key_magenta(arr):
     return out
 
 
-def pack_cell(cell_rgba, cw=160, ch=150):
+def pack_cell(cell_rgba, cw=168, ch=140):
     small = Image.fromarray(cell_rgba, "RGBA").resize((cw, ch), Image.Resampling.BOX)
     arr = np.array(small)
     alpha = arr[:, :, 3] >= 95
@@ -47,30 +47,28 @@ def pack_cell(cell_rgba, cw=160, ch=150):
     g = arr[:, :, 1].astype(np.float32)
     b = arr[:, :, 2].astype(np.float32)
 
-    # B 通道：双瞳 + 蓄能火球 + 炽烈赤金龙息火焰高光核（暖黄/橙金高亮）
-    warm_glow = alpha & (r > 145) & (g > 85) & ((r - b) > 38)
-    fire_core = alpha & (r > 205) & (g > 155) & ((r - b) > 25)
-    glow_val = np.where(fire_core, 255, np.where(warm_glow, 185, 0)).astype(np.uint8)
+    # B 通道：仅提取远望前方的微小淡金侧瞳
+    eye = alpha & (r > 165) & (g > 135) & ((r - b) > 38)
 
-    # R 通道：4 阶躯干明暗（量化干净像素色阶）
+    # R 通道：4 阶身体明暗
     lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
-    if np.any(alpha & ~warm_glow):
-        vals = lum[alpha & ~warm_glow]
+    if np.any(alpha & ~eye):
+        vals = lum[alpha & ~eye]
         lo, hi = np.percentile(vals, 8), np.percentile(vals, 94)
         norm = np.clip((lum - lo) / max(0.08, hi - lo), 0.0, 1.0)
     else:
         norm = lum
     shade = (np.floor(norm * 3.99) / 3.0 * 255.0).astype(np.uint8)
 
-    # G 通道：1px 上缘迎光脊背/翼缘
+    # G 通道：1px 脊背与翼缘受光边
     up_empty = np.zeros_like(alpha)
     up_empty[1:, :] = ~alpha[:-1, :]
-    rim = (alpha & up_empty & ~warm_glow).astype(np.uint8) * 255
+    rim = (alpha & up_empty & ~eye).astype(np.uint8) * 255
 
     packed = np.zeros((ch, cw, 4), dtype=np.uint8)
     packed[:, :, 0] = np.where(alpha, shade, 0)
     packed[:, :, 1] = rim
-    packed[:, :, 2] = glow_val
+    packed[:, :, 2] = eye.astype(np.uint8) * 255
     packed[:, :, 3] = np.where(alpha, 255, 0).astype(np.uint8)
     return packed
 
@@ -79,18 +77,17 @@ def main():
     im = Image.open(SRC).convert("RGBA")
     arr = key_magenta(np.array(im, dtype=np.int16))
     H, W, _ = arr.shape
-    COLS, ROWS = 4, 2
-    CW, CH = 160, 150
+    COLS, ROWS = 2, 2
+    CW, CH = 168, 140
     out = np.zeros((CH * ROWS, CW * COLS, 4), dtype=np.uint8)
     for r in range(ROWS):
         for c in range(COLS):
             x0, x1 = int(round(c * W / COLS)), int(round((c + 1) * W / COLS))
             y0, y1 = int(round(r * H / ROWS)), int(round((r + 1) * H / ROWS))
             sub = arr[y0:y1, x0:x1]
-            packed = pack_cell(sub, CW, CH)
-            out[r * CH:(r + 1) * CH, c * CW:(c + 1) * CW] = packed
+            out[r * CH:(r + 1) * CH, c * CW:(c + 1) * CW] = pack_cell(sub, CW, CH)
     Image.fromarray(out, "RGBA").save(OUT)
-    print(f"Packed 8-frame tengshe_pack.png: {out.shape[1]}x{out.shape[0]} ({os.path.getsize(OUT):,} bytes)")
+    print(f"Packed 4-frame side-fly tengshe_pack.png: {out.shape[1]}x{out.shape[0]} ({os.path.getsize(OUT):,} bytes)")
 
 
 if __name__ == "__main__":
